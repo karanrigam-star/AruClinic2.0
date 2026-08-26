@@ -1,0 +1,15 @@
+# Target and build outputs
+target/
+frontend/node_modules/
+frontend/dist/
+frontend/dist-electron/
+*.log
+
+# IDE files
+.idea/
+.vscode/
+*.iml
+
+# OS files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,141 @@
+-- src/main/resources/db/migration/V1__init.sql
+CREATE TABLE IF NOT EXISTS users (
+    id          BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    email       VARCHAR(255) NOT NULL UNIQUE,
+    password    VARCHAR(255) NOT NULL,
+    first_name  VARCHAR(100),
+    last_name   VARCHAR(100),
+    mobile_number VARCHAR(20),
+    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS roles (
+    id          BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    name        VARCHAR(50) NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS user_roles (
+    user_id     BIGINT NOT NULL,
+    role_id     BIGINT NOT NULL,
+    PRIMARY KEY (user_id, role_id),
+    FOREIGN KEY (user_id) REFERENCES users (id),
+    FOREIGN KEY (role_id) REFERENCES roles (id)
+);
+
+CREATE TABLE IF NOT EXISTS patients (
+    id          BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id     BIGINT UNIQUE,
+    date_of_birth DATE,
+    gender      VARCHAR(10),
+    blood_group VARCHAR(5),
+    emergency_contact VARCHAR(100),
+    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users (id)
+);
+
+CREATE TABLE IF NOT EXISTS doctors (
+    id          BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id     BIGINT UNIQUE,
+    qualification VARCHAR(200),
+    experience_years INT,
+    department  VARCHAR(100),
+    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users (id)
+);
+
+CREATE TABLE IF NOT EXISTS receptionists (
+    id          BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id     BIGINT UNIQUE,
+    position    VARCHAR(100),
+    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users (id)
+);
+
+CREATE TABLE IF NOT EXISTS appointments (
+    id              BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    patient_id      BIGINT NOT NULL,
+    doctor_id       BIGINT NOT NULL,
+    appointment_date DATE NOT NULL,
+    appointment_time TIME NOT NULL,
+    status          VARCHAR(20) DEFAULT 'SCHEDULED',
+    created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (patient_id) REFERENCES patients (id),
+    FOREIGN KEY (doctor_id)  REFERENCES doctors (id)
+);
+
+CREATE TABLE IF NOT EXISTS prescriptions (
+    id              BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    patient_id      BIGINT NOT NULL,
+    doctor_id       BIGINT NOT NULL,
+    prescription_date DATE NOT NULL,
+    status          VARCHAR(20) DEFAULT 'ACTIVE',
+    created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (patient_id) REFERENCES patients (id),
+    FOREIGN KEY (doctor_id)  REFERENCES doctors (id)
+);
+
+CREATE TABLE IF NOT EXISTS prescription_items (
+    id              BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    prescription_id BIGINT NOT NULL,
+    medicine_name   VARCHAR(200) NOT NULL,
+    dosage          VARCHAR(100),
+    duration_days   INT,
+    FOREIGN KEY (prescription_id) REFERENCES prescriptions (id)
+);
+
+CREATE TABLE IF NOT EXISTS bills (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    patient_id BIGINT NOT NULL,
+    doctor_id BIGINT NOT NULL,
+    amount DECIMAL(12,2) NOT NULL,
+    tax DECIMAL(12,2) DEFAULT 0,
+    total DECIMAL(12,2) NOT NULL DEFAULT 0,
+    invoice_date DATE,
+    status VARCHAR(20) DEFAULT 'UNPAID',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (patient_id) REFERENCES patients(id),
+    FOREIGN KEY (doctor_id) REFERENCES doctors(id)
+);
+
+CREATE TABLE IF NOT EXISTS bill_items (
+    id              BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    bill_id         BIGINT NOT NULL,
+    description     VARCHAR(200),
+    amount          DECIMAL(12,2),
+    FOREIGN KEY (bill_id) REFERENCES bills (id)
+);
+
+CREATE TABLE IF NOT EXISTS otp_verifications (
+    id              BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    email           VARCHAR(100) NOT NULL,
+    mobile_number   VARCHAR(20) NOT NULL,
+    otp_code        VARCHAR(10) NOT NULL,
+    expires_at      TIMESTAMP NOT NULL,
+    verified        BOOLEAN DEFAULT FALSE,
+    attempts        INT DEFAULT 0,
+    created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+    id              BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id         BIGINT NOT NULL,
+    message         TEXT,
+    created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users (id)
+);
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id              BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    action          VARCHAR(200) NOT NULL,
+    entity_id       BIGINT NOT NULL,
+    entity_type     VARCHAR(50) NOT NULL,
+    performed_by    BIGINT NOT NULL,
+    performed_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    details         TEXT,
+    FOREIGN KEY (performed_by) REFERENCES users (id)
+);

@@ -1,0 +1,181 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+}
+
+/* Liquid UI Design System - Smooth Organic Glassmorphism */
+.glass-panel {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.78), rgba(30, 41, 59, 0.65));
+  backdrop-filter: blur(24px) saturate(200%);
+  -webkit-backdrop-filter: blur(24px) saturate(200%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+}
+
+.glass-card {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.15), 0 8px 24px rgba(0, 0, 0, 0.25);
+  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.glass-card:hover {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.04));
+  border-color: rgba(20, 184, 166, 0.45);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25), 0 12px 30px -5px rgba(20, 184, 166, 0.2);
+  transform: translateY(-2px);
+}
+
+/* Liquid Translucent Modal & Card Elements */
+.liquid-glass-modal {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.55), rgba(30, 41, 59, 0.45)) !important;
+  backdrop-filter: blur(32px) saturate(220%) !important;
+  -webkit-backdrop-filter: blur(32px) saturate(220%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.8), inset 0 1px 1.5px rgba(255, 255, 255, 0.35) !important;
+}
+
+.liquid-glass-card {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03)) !important;
+  backdrop-filter: blur(24px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(200%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.2), 0 10px 28px rgba(0, 0, 0, 0.3) !important;
+  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.liquid-glass-card:hover {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.06)) !important;
+  border-color: rgba(20, 184, 166, 0.5) !important;
+  transform: translateY(-2px) scale(1.005);
+}
+
+/* Liquid Translucent Inputs, Selects, & Calendar Pickers */
+.glass-input, 
+select.glass-input, 
+input[type="date"].glass-input, 
+input[type="time"].glass-input {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.8), rgba(30, 41, 59, 0.7)) !important;
+  backdrop-filter: blur(20px) saturate(200%);
+  -webkit-backdrop-filter: blur(20px) saturate(200%);
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.15), 0 4px 14px rgba(0, 0, 0, 0.25);
+  color: #f8fafc;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.glass-input:hover, 
+select.glass-input:hover, 
+input[type="date"].glass-input:hover, 
+input[type="time"].glass-input:hover {
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.8)) !important;
+  border-color: rgba(20, 184, 166, 0.45) !important;
+}
+
+.glass-input:focus, 
+select.glass-input:focus, 
+input[type="date"].glass-input:focus, 
+input[type="time"].glass-input:focus {
+  outline: none;
+  border-color: #14b8a6 !important;
+  box-shadow: 0 0 24px rgba(20, 184, 166, 0.4), inset 0 1px 2px rgba(255, 255, 255, 0.2) !important;
+}
+
+/* Translucent Select Options */
+select.glass-input option {
+  background-color: #0f172a !important;
+  color: #f1f5f9 !important;
+  padding: 12px !important;
+}
+
+/* Calendar & Time Picker Icons */
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.85) sepia(1) saturate(5) hue-rotate(130deg);
+  cursor: pointer;
+  opacity: 0.85;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator:hover,
+input[type="time"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+  transform: scale(1.15);
+}
+
+/* Hide scrollbars for mobile sleek feel */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.6);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(51, 65, 85, 0.8);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(94, 234, 212, 0.8);
+}
+
+/* Phone-First Glowing Logo & AruClinic Brand Text Animations (Subtle Elegant Glow) */
+@keyframes logo-glow {
+  0%, 100% {
+    box-shadow: 0 0 8px rgba(14, 165, 233, 0.25), 0 0 16px rgba(99, 102, 241, 0.15);
+    filter: drop-shadow(0 0 3px rgba(14, 165, 233, 0.35));
+  }
+  50% {
+    box-shadow: 0 0 14px rgba(20, 184, 166, 0.45), 0 0 24px rgba(99, 102, 241, 0.35);
+    filter: drop-shadow(0 0 6px rgba(20, 184, 166, 0.5));
+  }
+}
+
+@keyframes text-shimmer-glow {
+  0%, 100% {
+    background-position: 0% 50%;
+    filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.25));
+  }
+  50% {
+    background-position: 100% 50%;
+    filter: drop-shadow(0 0 8px rgba(45, 212, 191, 0.4));
+  }
+}
+
+.logo-icon-glow {
+  animation: logo-glow 4s infinite ease-in-out;
+}
+
+.brand-text-glow {
+  background: linear-gradient(135deg, #ffffff 0%, #38bdf8 30%, #2dd4bf 65%, #a855f7 100%);
+  background-size: 200% 200%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: text-shimmer-glow 4.5s infinite ease-in-out;
+}
+
+.subtitle-liquid-glow {
+  background: linear-gradient(135deg, #2dd4bf 0%, #38bdf8 50%, #a855f7 100%);
+  background-size: 200% 200%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 6px rgba(45, 212, 191, 0.75));
+  font-weight: 700;
+}
