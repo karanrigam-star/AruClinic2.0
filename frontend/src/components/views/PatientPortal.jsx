@@ -60,7 +60,7 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
     }
   }, [selectedDoctorId]);
 
-  // Dynamic filter for available time slots (hides past time slots completely when date is Today)
+  // Dynamic filter for available time slots (hides past slots & detects same/diff doctor schedule conflicts)
   const getValidTimeSlots = () => {
     if (appointmentDate < todayStr) return [];
     
@@ -82,7 +82,24 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
         return true;
       })
       .map((slot) => {
-        const isBooked = allDoctorAppointments.some((a) => 
+        // 1. Patient conflict with SAME doctor
+        const sameDocAppt = appointments.find((a) =>
+          String(a.doctor?.id || a.doctorId) === String(selectedDoctorId) &&
+          a.appointmentDate === appointmentDate &&
+          String(a.appointmentTime).slice(0, 5) === slot.value.slice(0, 5) &&
+          a.status === 'SCHEDULED'
+        );
+
+        // 2. Patient conflict with DIFFERENT doctor
+        const diffDocAppt = appointments.find((a) =>
+          String(a.doctor?.id || a.doctorId) !== String(selectedDoctorId) &&
+          a.appointmentDate === appointmentDate &&
+          String(a.appointmentTime).slice(0, 5) === slot.value.slice(0, 5) &&
+          a.status === 'SCHEDULED'
+        );
+
+        // 3. Doctor booked by someone else
+        const isDocBooked = allDoctorAppointments.some((a) => 
           String(a.doctor?.id || a.doctorId) === String(selectedDoctorId) &&
           a.appointmentDate === appointmentDate &&
           String(a.appointmentTime).slice(0, 5) === slot.value.slice(0, 5) &&
@@ -90,22 +107,36 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
         );
 
         let label = slot.label;
-        if (isBooked) {
+        let isPatientConflictSame = false;
+        let isPatientConflictDiff = false;
+        let otherDocName = '';
+
+        if (sameDocAppt) {
+          isPatientConflictSame = true;
+          label = `⚠️ ${slot.label.split(' ')[0]} ${slot.label.split(' ')[1]} — You already have an appointment with Dr. ${docFirstName} at this slot`;
+        } else if (diffDocAppt) {
+          isPatientConflictDiff = true;
+          otherDocName = diffDocAppt.doctor?.user ? `Dr. ${diffDocAppt.doctor.user.firstName} ${diffDocAppt.doctor.user.lastName}` : 'another physician';
+          label = `⚠️ ${slot.label.split(' ')[0]} ${slot.label.split(' ')[1]} — You have an overlapping visit with ${otherDocName}`;
+        } else if (isDocBooked) {
           label = `❌ ${slot.label.split(' ')[0]} ${slot.label.split(' ')[1]} — Dr. ${docFirstName} Not Available (Already Booked)`;
         }
 
         return {
           ...slot,
           label,
-          isBooked,
-          disabled: isBooked
+          isBooked: isDocBooked,
+          isPatientConflictSame,
+          isPatientConflictDiff,
+          otherDocName,
+          disabled: isDocBooked || Boolean(sameDocAppt) || Boolean(diffDocAppt)
         };
       });
   };
 
   const validTimeSlots = getValidTimeSlots();
 
-  // Dynamic filter for reschedule time slots (hides past time slots completely when date is Today)
+  // Dynamic filter for reschedule time slots
   const getRescheduleTimeSlots = () => {
     if (rescheduleDate < todayStr) return [];
     
@@ -127,7 +158,25 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
         return true;
       })
       .map((slot) => {
-        const isBooked = allDoctorAppointments.some((a) => 
+        // 1. Patient conflict with SAME doctor
+        const sameDocAppt = appointments.find((a) =>
+          String(a.id) !== String(reschedulingAppt?.id) &&
+          String(a.doctor?.id || a.doctorId) === String(docId) &&
+          a.appointmentDate === rescheduleDate &&
+          String(a.appointmentTime).slice(0, 5) === slot.value.slice(0, 5) &&
+          a.status === 'SCHEDULED'
+        );
+
+        // 2. Patient conflict with DIFFERENT doctor
+        const diffDocAppt = appointments.find((a) =>
+          String(a.id) !== String(reschedulingAppt?.id) &&
+          String(a.doctor?.id || a.doctorId) !== String(docId) &&
+          a.appointmentDate === rescheduleDate &&
+          String(a.appointmentTime).slice(0, 5) === slot.value.slice(0, 5) &&
+          a.status === 'SCHEDULED'
+        );
+
+        const isDocBooked = allDoctorAppointments.some((a) => 
           String(a.id) !== String(reschedulingAppt?.id) &&
           String(a.doctor?.id || a.doctorId) === String(docId) &&
           a.appointmentDate === rescheduleDate &&
@@ -136,15 +185,29 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
         );
 
         let label = slot.label;
-        if (isBooked) {
+        let isPatientConflictSame = false;
+        let isPatientConflictDiff = false;
+        let otherDocName = '';
+
+        if (sameDocAppt) {
+          isPatientConflictSame = true;
+          label = `⚠️ ${slot.label.split(' ')[0]} ${slot.label.split(' ')[1]} — You already have an appointment with Dr. ${docFirstName} at this slot`;
+        } else if (diffDocAppt) {
+          isPatientConflictDiff = true;
+          otherDocName = diffDocAppt.doctor?.user ? `Dr. ${diffDocAppt.doctor.user.firstName} ${diffDocAppt.doctor.user.lastName}` : 'another physician';
+          label = `⚠️ ${slot.label.split(' ')[0]} ${slot.label.split(' ')[1]} — You have an overlapping visit with ${otherDocName}`;
+        } else if (isDocBooked) {
           label = `❌ ${slot.label.split(' ')[0]} ${slot.label.split(' ')[1]} — Dr. ${docFirstName} Not Available (Already Booked)`;
         }
 
         return {
           ...slot,
           label,
-          isBooked,
-          disabled: isBooked
+          isBooked: isDocBooked,
+          isPatientConflictSame,
+          isPatientConflictDiff,
+          otherDocName,
+          disabled: isDocBooked || Boolean(sameDocAppt) || Boolean(diffDocAppt)
         };
       });
   };
@@ -249,15 +312,21 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
     }
 
     const selSlot = validTimeSlots.find(s => s.value === appointmentTime || s.value.slice(0, 5) === appointmentTime.slice(0, 5));
-    if (selSlot?.isBooked) {
-      const selectedDoc = doctors.find((d) => String(d.id) === String(selectedDoctorId));
-      const docFirstName = selectedDoc?.user?.firstName || 'Doctor';
-      setBookingMsg(`⚠ Dr. ${docFirstName} is not available for this time slot (${appointmentTime.slice(0, 5)}). Already booked by another patient.`);
+    const selectedDoc = doctors.find((d) => String(d.id) === String(selectedDoctorId));
+    const docFirstName = selectedDoc?.user ? `Dr. ${selectedDoc.user.firstName} ${selectedDoc.user.lastName}` : 'this doctor';
+
+    if (selSlot?.isPatientConflictSame) {
+      setBookingMsg(`⚠ You already have a scheduled appointment with ${docFirstName} for this time slot (${appointmentTime.slice(0, 5)}). Please choose a different date or time slot.`);
       return;
     }
 
-    if (selSlot?.isPast) {
-      setBookingMsg('⚠ Selected consultation time slot has already passed today. Please select a future time slot.');
+    if (selSlot?.isPatientConflictDiff) {
+      setBookingMsg(`⚠ You already have an appointment scheduled with ${selSlot.otherDocName} at this exact time slot (${appointmentTime.slice(0, 5)}). Please select a different time slot to avoid overlapping visits.`);
+      return;
+    }
+
+    if (selSlot?.isBooked) {
+      setBookingMsg(`⚠ ${docFirstName} is not available for this time slot (${appointmentTime.slice(0, 5)}). Already booked by another patient.`);
       return;
     }
 
@@ -724,11 +793,30 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
                       />
                       {(() => {
                         const activeSlot = validTimeSlots.find(s => s.value === appointmentTime || s.value.slice(0, 5) === appointmentTime.slice(0, 5));
-                        if (activeSlot?.isBooked) {
-                          const docName = doctors.find((d) => String(d.id) === String(selectedDoctorId))?.user?.firstName || 'Doctor';
+                        const docName = doctors.find((d) => String(d.id) === String(selectedDoctorId))?.user?.firstName || 'Doctor';
+
+                        if (activeSlot?.isPatientConflictSame) {
                           return (
-                            <div className="p-3 rounded-2xl bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-bold flex items-center gap-2 animate-shake">
-                              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                            <div className="p-3.5 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-bold flex items-start gap-2.5 animate-shake shadow-lg">
+                              <AlertCircle className="w-4.5 h-4.5 shrink-0 text-amber-400 mt-0.5" />
+                              <span>You already have a scheduled appointment with Dr. {docName} for this time slot ({appointmentTime.slice(0, 5)}). Please choose a different date or time slot.</span>
+                            </div>
+                          );
+                        }
+
+                        if (activeSlot?.isPatientConflictDiff) {
+                          return (
+                            <div className="p-3.5 rounded-2xl bg-indigo-500/20 border border-indigo-500/40 text-indigo-200 text-xs font-bold flex items-start gap-2.5 animate-shake shadow-lg">
+                              <AlertCircle className="w-4.5 h-4.5 shrink-0 text-indigo-400 mt-0.5" />
+                              <span>You already have another appointment scheduled with {activeSlot.otherDocName} at this exact time slot ({appointmentTime.slice(0, 5)}). Please select a different time slot to avoid overlapping visits.</span>
+                            </div>
+                          );
+                        }
+
+                        if (activeSlot?.isBooked) {
+                          return (
+                            <div className="p-3.5 rounded-2xl bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-bold flex items-start gap-2.5 animate-shake shadow-lg">
+                              <AlertCircle className="w-4.5 h-4.5 shrink-0 text-rose-400 mt-0.5" />
                               <span>Dr. {docName} is not available for this time slot ({appointmentTime.slice(0, 5)}). Already booked by another patient.</span>
                             </div>
                           );

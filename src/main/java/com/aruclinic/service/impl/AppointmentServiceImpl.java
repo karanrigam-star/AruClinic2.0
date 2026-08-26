@@ -63,7 +63,36 @@ public class AppointmentServiceImpl implements AppointmentService {
         String ptName = (patient.getUser() != null) ? (patient.getUser().getFirstName() + " " + patient.getUser().getLastName()) : "Patient";
         String docName = (doctor.getUser() != null) ? ("Dr. " + doctor.getUser().getFirstName() + " " + doctor.getUser().getLastName()) : "Doctor";
 
-        // Double-booking check: Prevent booking if doctor is already scheduled for this date and time slot
+        List<Appointment> patientAppts = appointmentRepository.findByPatientId(patientId);
+
+        // 1. Check if patient ALREADY has a scheduled appointment with SAME DOCTOR at date & time
+        Optional<Appointment> sameDocConflict = patientAppts.stream()
+                .filter(a -> a.getStatus() == AppointmentStatus.SCHEDULED &&
+                        a.getAppointmentDate().equals(date) &&
+                        a.getAppointmentTime().equals(time) &&
+                        a.getDoctor() != null && a.getDoctor().getId().equals(doctorId))
+                .findFirst();
+
+        if (sameDocConflict.isPresent()) {
+            throw new RuntimeException("You already have a scheduled appointment with " + docName + " for this time slot (" + timeStr.substring(0, 5) + "). Please choose a different date or time slot.");
+        }
+
+        // 2. Check if patient ALREADY has a scheduled appointment with a DIFFERENT DOCTOR at date & time
+        Optional<Appointment> diffDocConflict = patientAppts.stream()
+                .filter(a -> a.getStatus() == AppointmentStatus.SCHEDULED &&
+                        a.getAppointmentDate().equals(date) &&
+                        a.getAppointmentTime().equals(time) &&
+                        (a.getDoctor() == null || !a.getDoctor().getId().equals(doctorId)))
+                .findFirst();
+
+        if (diffDocConflict.isPresent()) {
+            Doctor otherDoc = diffDocConflict.get().getDoctor();
+            String otherDocName = (otherDoc != null && otherDoc.getUser() != null) ?
+                    ("Dr. " + otherDoc.getUser().getFirstName() + " " + otherDoc.getUser().getLastName()) : "another physician";
+            throw new RuntimeException("You already have an appointment scheduled with " + otherDocName + " at this exact time slot (" + timeStr.substring(0, 5) + "). Please select a different time slot to avoid overlapping visits.");
+        }
+
+        // 3. Double-booking check: Prevent booking if doctor is already scheduled for this date and time slot by someone else
         boolean isBooked = appointmentRepository.existsByDoctorIdAndAppointmentDateAndAppointmentTimeAndStatus(
                 doctorId, date, time, AppointmentStatus.SCHEDULED);
         if (isBooked) {
@@ -152,8 +181,40 @@ public class AppointmentServiceImpl implements AppointmentService {
         
         LocalTime time = LocalTime.parse(timeStr);
         Long docId = appointment.getDoctor().getId();
+        Long patientId = appointment.getPatient().getId();
+        List<Appointment> patientAppts = appointmentRepository.findByPatientId(patientId);
 
-        // Check if new date/time slot is already booked for this doctor (excluding this appointment)
+        // 1. Check if patient ALREADY has another scheduled appointment with SAME DOCTOR at new slot
+        Optional<Appointment> sameDocConflict = patientAppts.stream()
+                .filter(a -> !a.getId().equals(id) &&
+                        a.getStatus() == AppointmentStatus.SCHEDULED &&
+                        a.getAppointmentDate().equals(date) &&
+                        a.getAppointmentTime().equals(time) &&
+                        a.getDoctor() != null && a.getDoctor().getId().equals(docId))
+                .findFirst();
+
+        if (sameDocConflict.isPresent()) {
+            String docName = appointment.getDoctor().getUser() != null ? "Dr. " + appointment.getDoctor().getUser().getFirstName() + " " + appointment.getDoctor().getUser().getLastName() : "this doctor";
+            throw new RuntimeException("You already have a scheduled appointment with " + docName + " for this time slot (" + timeStr.substring(0, 5) + "). Please choose a different date or time slot.");
+        }
+
+        // 2. Check if patient ALREADY has another scheduled appointment with a DIFFERENT DOCTOR at new slot
+        Optional<Appointment> diffDocConflict = patientAppts.stream()
+                .filter(a -> !a.getId().equals(id) &&
+                        a.getStatus() == AppointmentStatus.SCHEDULED &&
+                        a.getAppointmentDate().equals(date) &&
+                        a.getAppointmentTime().equals(time) &&
+                        (a.getDoctor() == null || !a.getDoctor().getId().equals(docId)))
+                .findFirst();
+
+        if (diffDocConflict.isPresent()) {
+            Doctor otherDoc = diffDocConflict.get().getDoctor();
+            String otherDocName = (otherDoc != null && otherDoc.getUser() != null) ?
+                    ("Dr. " + otherDoc.getUser().getFirstName() + " " + otherDoc.getUser().getLastName()) : "another physician";
+            throw new RuntimeException("You already have an appointment scheduled with " + otherDocName + " at this exact time slot (" + timeStr.substring(0, 5) + "). Please select a different time slot to avoid overlapping visits.");
+        }
+
+        // 3. Check if new date/time slot is already booked for this doctor (excluding this appointment)
         boolean isBooked = appointmentRepository.findAll().stream().anyMatch(a -> 
             !a.getId().equals(id) &&
             a.getDoctor() != null && a.getDoctor().getId().equals(docId) &&
