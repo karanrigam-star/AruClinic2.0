@@ -60,7 +60,7 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
     }
   }, [selectedDoctorId]);
 
-  // Dynamic filter for available time slots (prevents double booking & past time slots)
+  // Dynamic filter for available time slots (hides past time slots completely when date is Today)
   const getValidTimeSlots = () => {
     if (appointmentDate < todayStr) return [];
     
@@ -71,38 +71,85 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
     const selectedDoc = doctors.find((d) => String(d.id) === String(selectedDoctorId));
     const docFirstName = selectedDoc?.user?.firstName || 'Doctor';
 
-    return ALL_TIME_SLOTS.map((slot) => {
-      let isPast = false;
-      if (appointmentDate === todayStr) {
-        const [h, m] = slot.value.split(':').map(Number);
-        isPast = h < currentHour || (h === currentHour && m <= currentMin);
-      }
+    return ALL_TIME_SLOTS
+      .filter((slot) => {
+        // If appointment date is Today, hide slots that have already passed
+        if (appointmentDate === todayStr) {
+          const [h, m] = slot.value.split(':').map(Number);
+          const isPast = h < currentHour || (h === currentHour && m <= currentMin);
+          return !isPast;
+        }
+        return true;
+      })
+      .map((slot) => {
+        const isBooked = allDoctorAppointments.some((a) => 
+          String(a.doctor?.id || a.doctorId) === String(selectedDoctorId) &&
+          a.appointmentDate === appointmentDate &&
+          String(a.appointmentTime).slice(0, 5) === slot.value.slice(0, 5) &&
+          a.status === 'SCHEDULED'
+        );
 
-      const isBooked = allDoctorAppointments.some((a) => 
-        String(a.doctor?.id || a.doctorId) === String(selectedDoctorId) &&
-        a.appointmentDate === appointmentDate &&
-        String(a.appointmentTime).slice(0, 5) === slot.value.slice(0, 5) &&
-        a.status === 'SCHEDULED'
-      );
+        let label = slot.label;
+        if (isBooked) {
+          label = `❌ ${slot.label.split(' ')[0]} ${slot.label.split(' ')[1]} — Dr. ${docFirstName} Not Available (Already Booked)`;
+        }
 
-      let label = slot.label;
-      if (isBooked) {
-        label = `❌ ${slot.label.split(' ')[0]} ${slot.label.split(' ')[1]} — Dr. ${docFirstName} Not Available (Already Booked)`;
-      } else if (isPast) {
-        label = `⏰ ${slot.label.split(' ')[0]} ${slot.label.split(' ')[1]} — Slot Passed Today`;
-      }
-
-      return {
-        ...slot,
-        label,
-        isBooked,
-        isPast,
-        disabled: isBooked || isPast
-      };
-    });
+        return {
+          ...slot,
+          label,
+          isBooked,
+          disabled: isBooked
+        };
+      });
   };
 
   const validTimeSlots = getValidTimeSlots();
+
+  // Dynamic filter for reschedule time slots (hides past time slots completely when date is Today)
+  const getRescheduleTimeSlots = () => {
+    if (rescheduleDate < todayStr) return [];
+    
+    const now = new Date();
+    const currentHour = now.getHours();
+    const currentMin = now.getMinutes();
+
+    const docId = reschedulingAppt?.doctor?.id;
+    const docFirstName = reschedulingAppt?.doctor?.user?.firstName || 'Doctor';
+
+    return ALL_TIME_SLOTS
+      .filter((slot) => {
+        // If reschedule date is Today, hide slots that have already passed
+        if (rescheduleDate === todayStr) {
+          const [h, m] = slot.value.split(':').map(Number);
+          const isPast = h < currentHour || (h === currentHour && m <= currentMin);
+          return !isPast;
+        }
+        return true;
+      })
+      .map((slot) => {
+        const isBooked = allDoctorAppointments.some((a) => 
+          String(a.id) !== String(reschedulingAppt?.id) &&
+          String(a.doctor?.id || a.doctorId) === String(docId) &&
+          a.appointmentDate === rescheduleDate &&
+          String(a.appointmentTime).slice(0, 5) === slot.value.slice(0, 5) &&
+          a.status === 'SCHEDULED'
+        );
+
+        let label = slot.label;
+        if (isBooked) {
+          label = `❌ ${slot.label.split(' ')[0]} ${slot.label.split(' ')[1]} — Dr. ${docFirstName} Not Available (Already Booked)`;
+        }
+
+        return {
+          ...slot,
+          label,
+          isBooked,
+          disabled: isBooked
+        };
+      });
+  };
+
+  const validRescheduleSlots = getRescheduleTimeSlots();
 
   useEffect(() => {
     fetchPatientData();
@@ -955,12 +1002,18 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
 
               <div>
                 <label className="text-xs font-bold text-slate-300 block mb-1">New Time Slot *</label>
-                <LiquidSelect
-                  label="Select New Time Slot"
-                  value={rescheduleTime}
-                  onChange={setRescheduleTime}
-                  options={ALL_TIME_SLOTS.map((s) => ({ label: s.label, value: s.value }))}
-                />
+                {validRescheduleSlots.length > 0 ? (
+                  <LiquidSelect
+                    label="Select New Time Slot"
+                    value={rescheduleTime}
+                    onChange={setRescheduleTime}
+                    options={validRescheduleSlots.map((s) => ({ label: s.label, value: s.value }))}
+                  />
+                ) : (
+                  <div className="p-3.5 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-bold">
+                    ⚠ All consultation time slots for today have passed. Please select tomorrow or a future date.
+                  </div>
+                )}
               </div>
 
               <div>

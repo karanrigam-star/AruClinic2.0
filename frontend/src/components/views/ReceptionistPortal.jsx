@@ -43,6 +43,63 @@ export default function ReceptionistPortal() {
   const [bookingErrorMsg, setBookingErrorMsg] = useState('');
   const [isBookingLoading, setIsBookingLoading] = useState(false);
 
+  // Clinic Consultation Time Slots & Today Date String
+  const todayStr = new Date().toISOString().split('T')[0];
+  const ALL_TIME_SLOTS = [
+    { label: '09:00 AM (Morning Slot)', value: '09:00:00' },
+    { label: '10:00 AM (Morning Slot)', value: '10:00:00' },
+    { label: '11:30 AM (Morning Slot)', value: '11:30:00' },
+    { label: '02:00 PM (Afternoon Slot)', value: '14:00:00' },
+    { label: '03:30 PM (Afternoon Slot)', value: '15:30:00' },
+    { label: '05:00 PM (Evening Slot)', value: '17:00:00' },
+    { label: '06:30 PM (Evening Slot)', value: '18:30:00' },
+  ];
+
+  // Filter time slots for receptionist booking (hides past time slots completely when date is Today)
+  const getValidRecepTimeSlots = () => {
+    if (apptDate < todayStr) return [];
+    
+    const now = new Date();
+    const currentHour = now.getHours();
+    const currentMin = now.getMinutes();
+
+    const selectedDoc = doctors.find((d) => String(d.id) === String(apptSelectedDoctorId));
+    const docFirstName = selectedDoc?.user?.firstName || 'Doctor';
+
+    return ALL_TIME_SLOTS
+      .filter((slot) => {
+        // If apptDate is Today, hide slots that have already passed
+        if (apptDate === todayStr) {
+          const [h, m] = slot.value.split(':').map(Number);
+          const isPast = h < currentHour || (h === currentHour && m <= currentMin);
+          return !isPast;
+        }
+        return true;
+      })
+      .map((slot) => {
+        const isBooked = appointments.some((a) => 
+          String(a.doctor?.id || a.doctorId) === String(apptSelectedDoctorId) &&
+          a.appointmentDate === apptDate &&
+          String(a.appointmentTime).slice(0, 5) === slot.value.slice(0, 5) &&
+          a.status === 'SCHEDULED'
+        );
+
+        let label = slot.label;
+        if (isBooked) {
+          label = `❌ ${slot.label.split(' ')[0]} ${slot.label.split(' ')[1]} — Dr. ${docFirstName} Not Available (Already Booked)`;
+        }
+
+        return {
+          ...slot,
+          label,
+          isBooked,
+          disabled: isBooked
+        };
+      });
+  };
+
+  const validRecepTimeSlots = getValidRecepTimeSlots();
+
   // ================= WALK-IN & BILLING FORM STATE =================
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -792,19 +849,18 @@ export default function ReceptionistPortal() {
 
                   <div>
                     <label className="text-[11px] font-bold text-slate-300 block mb-1">Time Slot *</label>
-                    <LiquidSelect
-                      label="Select Consultation Time"
-                      value={apptTime}
-                      onChange={setApptTime}
-                      options={[
-                        { label: '09:00 AM (Morning Slot)', value: '09:00:00' },
-                        { label: '10:00 AM (Morning Slot)', value: '10:00:00' },
-                        { label: '11:30 AM (Morning Slot)', value: '11:30:00' },
-                        { label: '02:00 PM (Afternoon Slot)', value: '14:00:00' },
-                        { label: '03:30 PM (Afternoon Slot)', value: '15:30:00' },
-                        { label: '05:00 PM (Evening Slot)', value: '17:00:00' },
-                      ]}
-                    />
+                    {validRecepTimeSlots.length > 0 ? (
+                      <LiquidSelect
+                        label="Select Consultation Time"
+                        value={apptTime}
+                        onChange={setApptTime}
+                        options={validRecepTimeSlots.map((s) => ({ label: s.label, value: s.value }))}
+                      />
+                    ) : (
+                      <div className="p-3 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-bold">
+                        ⚠ All consultation time slots for today have passed. Please select tomorrow or a future date.
+                      </div>
+                    )}
                   </div>
                 </div>
 
