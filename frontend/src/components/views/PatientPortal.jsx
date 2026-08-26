@@ -6,6 +6,9 @@ import AnatomyCanvas from '../3d/AnatomyCanvas';
 import LiquidDatePicker from '../common/LiquidDatePicker';
 import LiquidSelect from '../common/LiquidSelect';
 
+import PaymentModal from '../common/PaymentModal';
+import PrescriptionModal from '../common/PrescriptionModal';
+
 export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionModal, initialSubTab = 'overview' }) {
   const { user } = useAuth();
   const [activeSubTab, setActiveSubTab] = useState(initialSubTab); // 'overview' | 'appointments' | 'book' | 'history' | 'prescriptions' | 'bills' | 'settings'
@@ -16,6 +19,10 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
   const [bills, setBills] = useState([]);
   const [doctors, setDoctors] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  // Active Modals Local State (Ensures 100% reliable modal opening)
+  const [selectedPaymentBill, setSelectedPaymentBill] = useState(null);
+  const [selectedRx, setSelectedRx] = useState(null);
 
   // Appointment Booking Form State & Date Safeguards
   const todayStr = new Date().toISOString().split('T')[0];
@@ -912,7 +919,7 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
                   </div>
 
                   <button
-                    onClick={() => onOpenPrescriptionModal(pr)}
+                    onClick={() => setSelectedRx(pr)}
                     className="w-full py-2.5 rounded-2xl bg-indigo-600/20 text-indigo-300 border border-indigo-500/30 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-indigo-600/30 min-h-[42px] mt-2"
                   >
                     <Download className="w-4 h-4" /> View & Download PDF
@@ -950,7 +957,7 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
 
                     <p className="text-slate-300">Doctor: Dr. {b.doctor?.user?.firstName} {b.doctor?.user?.lastName}</p>
                     <p className="text-slate-400">Total Consultation Amount:</p>
-                    <p className="text-2xl font-black text-white">${b.total}</p>
+                    <p className="text-2xl font-black text-white">₹{b.total}</p>
                   </div>
 
                   {b.status === 'PAID' ? (
@@ -963,7 +970,7 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
                     </div>
                   ) : (
                     <button
-                      onClick={() => onOpenPaymentModal(b)}
+                      onClick={() => setSelectedPaymentBill(b)}
                       className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-brand-600 text-white text-xs font-extrabold shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-1.5 hover:brightness-110 active:scale-95 transition-all min-h-[46px] mt-2"
                     >
                       <CreditCard className="w-4 h-4" /> Pay Invoice (₹{b.total})
@@ -1140,6 +1147,21 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
           </div>
         </div>
       )}
+
+      {/* EXPRESS PAYMENT MODAL */}
+      <PaymentModal
+        bill={selectedPaymentBill}
+        isOpen={Boolean(selectedPaymentBill)}
+        onClose={() => setSelectedPaymentBill(null)}
+        onSuccess={() => fetchPatientData()}
+      />
+
+      {/* PRESCRIPTION PDF VIEW & DOWNLOAD MODAL */}
+      <PrescriptionModal
+        rx={selectedRx}
+        isOpen={Boolean(selectedRx)}
+        onClose={() => setSelectedRx(null)}
+      />
     </div>
   );
 }

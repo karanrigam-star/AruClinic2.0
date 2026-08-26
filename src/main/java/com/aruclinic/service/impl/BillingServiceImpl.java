@@ -47,18 +47,6 @@ public class BillingServiceImpl implements BillingService {
     private UserRepository userRepository;
 
     @Override
-    public List<Bill> findAll() { return billRepository.findAll(); }
-
-    @Override
-    public Optional<Bill> findById(Long id) { return billRepository.findById(id); }
-
-    @Override
-    public List<Bill> findByPatientId(Long patientId) { return billRepository.findByPatientId(patientId); }
-
-    @Override
-    public List<Bill> findByDoctorId(Long doctorId) { return billRepository.findByDoctorId(doctorId); }
-
-    @Override
     @Transactional
     public Bill createBill(Long patientId, Long doctorId, BigDecimal tax, List<BillItem> items) {
         return createBillWithAppointment(patientId, doctorId, null, tax, items);
