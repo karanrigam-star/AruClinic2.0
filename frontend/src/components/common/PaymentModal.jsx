@@ -141,16 +141,60 @@ export default function PaymentModal({ bill, isOpen, onClose, onSuccess }) {
               </button>
             </div>
 
-            {/* UPI QR View */}
+            {/* UPI QR & Direct App Links View */}
             {method === 'upi' && (
               <div className="p-4 rounded-2xl glass-card border border-slate-800 space-y-3 text-center animate-fade-in">
-                <p className="text-xs font-bold text-slate-200">Scan QR using GPay, PhonePe, Paytm, BHIM</p>
+                <p className="text-xs font-bold text-slate-200">Scan QR or Tap Direct UPI App</p>
                 <div className="w-36 h-36 bg-white p-2 rounded-2xl mx-auto shadow-inner border border-slate-300">
                   <img src={qrCodeUrl} alt="UPI QR Code" className="w-full h-full object-contain" />
                 </div>
                 <p className="text-[11px] font-mono text-teal-300 font-semibold">VPA: aruclinic@upi</p>
 
-                <div className="space-y-1 text-left pt-1">
+                {/* Direct UPI App Deep-Links */}
+                <div className="pt-1 space-y-1.5 border-t border-slate-800/80">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Tap to Open App Directly:</p>
+                  <div className="grid grid-cols-2 gap-2 text-[11px]">
+                    <a
+                      href={`intent://pay?pa=aruclinic@upi&pn=AruClinic%20Healthcare&am=${bill.total}&tn=Invoice_${bill.id}&cu=INR#Intent;scheme=upi;package=com.google.android.apps.nbu.paisa.user;end`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-teal-300 font-bold flex items-center justify-center gap-1.5 transition-all shadow active:scale-95 min-h-[38px]"
+                    >
+                      <Smartphone className="w-3.5 h-3.5 text-teal-400" />
+                      GPay
+                    </a>
+
+                    <a
+                      href={`intent://pay?pa=aruclinic@upi&pn=AruClinic%20Healthcare&am=${bill.total}&tn=Invoice_${bill.id}&cu=INR#Intent;scheme=upi;package=com.phonepe.app;end`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-indigo-300 font-bold flex items-center justify-center gap-1.5 transition-all shadow active:scale-95 min-h-[38px]"
+                    >
+                      <Smartphone className="w-3.5 h-3.5 text-indigo-400" />
+                      PhonePe
+                    </a>
+
+                    <a
+                      href={`intent://pay?pa=aruclinic@upi&pn=AruClinic%20Healthcare&am=${bill.total}&tn=Invoice_${bill.id}&cu=INR#Intent;scheme=upi;package=net.one97.paytm;end`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-cyan-300 font-bold flex items-center justify-center gap-1.5 transition-all shadow active:scale-95 min-h-[38px]"
+                    >
+                      <Smartphone className="w-3.5 h-3.5 text-cyan-400" />
+                      Paytm
+                    </a>
+
+                    <a
+                      href={upiUrl}
+                      className="p-2.5 rounded-xl bg-gradient-to-r from-teal-600 to-indigo-600 hover:brightness-110 text-white font-bold flex items-center justify-center gap-1.5 transition-all shadow active:scale-95 min-h-[38px]"
+                    >
+                      <Smartphone className="w-3.5 h-3.5 text-white" />
+                      Any UPI App
+                    </a>
+                  </div>
+                </div>
+
+                <div className="space-y-1 text-left pt-2 border-t border-slate-800/80">
                   <label className="text-[11px] font-bold text-slate-300 block">12-Digit UPI Transaction UTR / Ref *</label>
                   <input
                     type="text"
