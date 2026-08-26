@@ -45,6 +45,8 @@ public class BillingController {
     public ResponseEntity<Bill> createBill(@RequestBody Map<String, Object> req) {
         Long patientId = Long.valueOf(req.get("patientId").toString());
         Long doctorId = Long.valueOf(req.get("doctorId").toString());
+        Long appointmentId = req.containsKey("appointmentId") && req.get("appointmentId") != null ?
+                Long.valueOf(req.get("appointmentId").toString()) : null;
         BigDecimal tax = req.containsKey("tax") ? new BigDecimal(req.get("tax").toString()) : BigDecimal.ZERO;
 
         List<BillItem> items = new ArrayList<>();
@@ -58,13 +60,20 @@ public class BillingController {
             }
         }
 
-        Bill bill = billingService.createBill(patientId, doctorId, tax, items);
+        Bill bill = billingService.createBillWithAppointment(patientId, doctorId, appointmentId, tax, items);
         return ResponseEntity.ok(bill);
     }
 
     @PutMapping("/{id}/pay")
-    public ResponseEntity<Bill> markAsPaid(@PathVariable Long id) {
-        return ResponseEntity.ok(billingService.markAsPaid(id));
+    public ResponseEntity<Bill> payBill(@PathVariable Long id, @RequestBody(required = false) Map<String, String> req) {
+        String paymentMethod = (req != null && req.containsKey("paymentMethod")) ? req.get("paymentMethod") : "UPI";
+        String transactionRef = (req != null && req.containsKey("transactionRef")) ? req.get("transactionRef") : "DIRECT_PAY";
+        return ResponseEntity.ok(billingService.payWithMethod(id, paymentMethod, transactionRef));
+    }
+
+    @PutMapping("/{id}/verify-cash")
+    public ResponseEntity<Bill> verifyCashPayment(@PathVariable Long id) {
+        return ResponseEntity.ok(billingService.verifyCashPayment(id));
     }
 
     @PutMapping("/{id}/status")

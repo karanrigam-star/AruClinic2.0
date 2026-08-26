@@ -3,34 +3,65 @@ import { X, CreditCard, ShieldCheck, CheckCircle2, Lock, Smartphone, Sparkles } 
 import api from '../../services/api';
 
 export default function PaymentModal({ bill, isOpen, onClose, onSuccess }) {
-  const [method, setMethod] = useState('apple'); // 'apple' | 'card' | 'upi'
+  const [method, setMethod] = useState('upi'); // 'upi' | 'cash'
+  const [utrRef, setUtrRef] = useState('');
   const [loading, setLoading] = useState(false);
   const [paidSuccess, setPaidSuccess] = useState(false);
+  const [cashSubmitted, setCashSubmitted] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   if (!isOpen || !bill) return null;
 
   const handlePay = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setErrorMsg('');
+
     try {
-      await api.put(`/billing/${bill.id}/pay`);
-      setPaidSuccess(true);
-      setTimeout(() => {
-        setPaidSuccess(false);
-        onSuccess();
-        onClose();
-      }, 1500);
+      if (method === 'upi') {
+        const cleanUtr = utrRef.trim();
+        if (cleanUtr.length < 6) {
+          setErrorMsg('Please enter a valid 12-digit UPI Reference / UTR Number.');
+          setLoading(false);
+          return;
+        }
+        await api.put(`/billing/${bill.id}/pay`, {
+          paymentMethod: 'UPI',
+          transactionRef: cleanUtr
+        });
+        setPaidSuccess(true);
+        setTimeout(() => {
+          setPaidSuccess(false);
+          onSuccess();
+          onClose();
+        }, 2000);
+      } else {
+        // Cash Payment
+        await api.put(`/billing/${bill.id}/pay`, {
+          paymentMethod: 'CASH',
+          transactionRef: 'PENDING_RECEPTION_VERIFICATION'
+        });
+        setCashSubmitted(true);
+        setTimeout(() => {
+          setCashSubmitted(false);
+          onSuccess();
+          onClose();
+        }, 3000);
+      }
     } catch (err) {
-      console.error(err);
+      setErrorMsg(err.response?.data?.message || 'Payment processing failed. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
+  const upiUrl = `upi://pay?pa=aruclinic@upi&pn=AruClinic%20Healthcare&am=${bill.total}&tn=Invoice_${bill.id}&cu=INR`;
+  const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiUrl)}`;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/70 backdrop-blur-xl animate-fade-in touch-none">
-      <div className="relative w-full max-w-sm glass-panel rounded-t-[32px] sm:rounded-[32px] p-5 sm:p-6 border border-slate-700/80 shadow-2xl space-y-5">
-        {/* Mobile Pull Indicator Bar */}
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-xl animate-fade-in touch-none">
+      <div className="relative w-full max-w-sm glass-panel rounded-t-[32px] sm:rounded-[32px] p-5 sm:p-6 border border-slate-700/80 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto no-scrollbar">
+        {/* Mobile Pull Bar */}
         <div className="w-12 h-1.5 rounded-full bg-slate-700 mx-auto sm:hidden mb-1" />
 
         <button
@@ -41,106 +72,121 @@ export default function PaymentModal({ bill, isOpen, onClose, onSuccess }) {
         </button>
 
         <div className="text-center space-y-1">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-brand-600 to-indigo-600 flex items-center justify-center mx-auto shadow-lg shadow-brand-500/20">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-brand-600 via-teal-600 to-indigo-600 flex items-center justify-center mx-auto shadow-lg shadow-brand-500/20">
             <CreditCard className="w-6 h-6 text-white" />
           </div>
-          <h2 className="text-xl font-extrabold tracking-tight">Express Checkout</h2>
-          <p className="text-xs text-slate-400">Invoice #{bill.id} • AruClinic Official</p>
+          <h2 className="text-xl font-extrabold tracking-tight text-white">Express Payment Desk</h2>
+          <p className="text-xs text-slate-400">Invoice #{bill.id} • Visit Date: {bill.invoiceDate || 'Today'}</p>
         </div>
 
         {paidSuccess ? (
-          <div className="p-6 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 text-center space-y-2 animate-scale-up">
+          <div className="p-6 rounded-3xl bg-emerald-500/20 border border-emerald-500/40 text-center space-y-2 animate-scale-up">
             <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto animate-bounce" />
-            <h3 className="font-extrabold text-white text-base">Payment Verified!</h3>
-            <p className="text-xs text-emerald-300">Transaction completed with 256-bit encryption.</p>
+            <h3 className="font-extrabold text-white text-base">Payment Successful!</h3>
+            <p className="text-xs text-emerald-300">Invoice #{bill.id} is verified & cleared via UPI.</p>
+          </div>
+        ) : cashSubmitted ? (
+          <div className="p-6 rounded-3xl bg-amber-500/20 border border-amber-500/40 text-center space-y-2 animate-scale-up">
+            <Sparkles className="w-12 h-12 text-amber-400 mx-auto animate-pulse" />
+            <h3 className="font-extrabold text-white text-base">Cash Submitted at Desk</h3>
+            <p className="text-xs text-amber-200">
+              Please pay ₹{bill.total} cash to Front Desk Receptionist. Invoice status will update once verified.
+            </p>
           </div>
         ) : (
           <form onSubmit={handlePay} className="space-y-4">
-            {/* Amount Summary */}
-            <div className="p-4 rounded-2xl glass-card flex justify-between items-center">
+            {/* Invoice Total Banner */}
+            <div className="p-4 rounded-2xl glass-card flex justify-between items-center border border-slate-800">
               <div>
-                <p className="text-xs text-slate-400 font-semibold">Total Amount</p>
-                <p className="text-2xl font-extrabold text-white">${bill.total}</p>
+                <p className="text-[10px] text-slate-400 font-semibold uppercase">Total Due</p>
+                <p className="text-2xl font-black text-white">₹{bill.total}</p>
               </div>
-              <span className="px-2.5 py-1 rounded-full bg-brand-500/20 text-brand-300 text-[10px] font-bold">
-                Tax Included
+              <span className="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-bold border border-emerald-500/30">
+                100% Encrypted
               </span>
             </div>
 
-            {/* Method Select */}
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => setMethod('apple')}
-                className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${
-                  method === 'apple'
-                    ? 'bg-white text-black border-white shadow-lg'
-                    : 'glass-card text-slate-400 border-slate-700/60'
-                }`}
-              >
-                <Smartphone className="w-4 h-4" />
-                Mobile Pay
-              </button>
+            {errorMsg && (
+              <div className="p-3 rounded-2xl bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-bold text-center animate-shake">
+                {errorMsg}
+              </div>
+            )}
 
-              <button
-                type="button"
-                onClick={() => setMethod('card')}
-                className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${
-                  method === 'card'
-                    ? 'bg-brand-600 text-white border-brand-500 shadow-lg'
-                    : 'glass-card text-slate-400 border-slate-700/60'
-                }`}
-              >
-                <CreditCard className="w-4 h-4" />
-                Card
-              </button>
-
+            {/* Mode Select Buttons */}
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setMethod('upi')}
-                className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${
+                className={`p-3 rounded-2xl border text-xs font-extrabold flex flex-col items-center gap-1 transition-all ${
                   method === 'upi'
-                    ? 'bg-indigo-600 text-white border-indigo-500 shadow-lg'
-                    : 'glass-card text-slate-400 border-slate-700/60'
+                    ? 'bg-gradient-to-r from-teal-600 to-brand-600 text-white border-teal-400 shadow-lg'
+                    : 'glass-card text-slate-400 border-slate-800'
                 }`}
               >
-                <Sparkles className="w-4 h-4" />
-                Instant UPI
+                <Smartphone className="w-5 h-5 text-teal-300" />
+                Pay via Instant UPI QR
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setMethod('cash')}
+                className={`p-3 rounded-2xl border text-xs font-extrabold flex flex-col items-center gap-1 transition-all ${
+                  method === 'cash'
+                    ? 'bg-gradient-to-r from-amber-600 to-orange-600 text-white border-amber-400 shadow-lg'
+                    : 'glass-card text-slate-400 border-slate-800'
+                }`}
+              >
+                <CreditCard className="w-5 h-5 text-amber-300" />
+                Pay Cash at Front Desk
               </button>
             </div>
 
-            {method === 'card' && (
-              <div className="space-y-2 text-xs">
-                <input
-                  type="text"
-                  required
-                  placeholder="Card Number (4532 •••• •••• 8921)"
-                  className="w-full px-3 py-2.5 rounded-xl glass-input min-h-[44px]"
-                />
-                <div className="grid grid-cols-2 gap-2">
+            {/* UPI QR View */}
+            {method === 'upi' && (
+              <div className="p-4 rounded-2xl glass-card border border-slate-800 space-y-3 text-center animate-fade-in">
+                <p className="text-xs font-bold text-slate-200">Scan QR using GPay, PhonePe, Paytm, BHIM</p>
+                <div className="w-36 h-36 bg-white p-2 rounded-2xl mx-auto shadow-inner border border-slate-300">
+                  <img src={qrCodeUrl} alt="UPI QR Code" className="w-full h-full object-contain" />
+                </div>
+                <p className="text-[11px] font-mono text-teal-300 font-semibold">VPA: aruclinic@upi</p>
+
+                <div className="space-y-1 text-left pt-1">
+                  <label className="text-[11px] font-bold text-slate-300 block">12-Digit UPI Transaction UTR / Ref *</label>
                   <input
                     type="text"
                     required
-                    placeholder="MM / YY"
-                    className="w-full px-3 py-2.5 rounded-xl glass-input min-h-[44px]"
-                  />
-                  <input
-                    type="text"
-                    required
-                    placeholder="CVC"
-                    className="w-full px-3 py-2.5 rounded-xl glass-input min-h-[44px]"
+                    placeholder="e.g. 423981049281"
+                    value={utrRef}
+                    onChange={(e) => setUtrRef(e.target.value)}
+                    className="w-full p-3 rounded-2xl glass-input text-xs font-mono font-bold"
                   />
                 </div>
+              </div>
+            )}
+
+            {/* Cash at Desk View */}
+            {method === 'cash' && (
+              <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs space-y-2 text-slate-300 animate-fade-in">
+                <p className="font-extrabold text-amber-300 text-sm flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4" /> Front Desk Cash Payment Instructions
+                </p>
+                <p>1. Submit your cash payment request below.</p>
+                <p>2. Hand ₹{bill.total} cash to Receptionist at AruClinic Front Desk.</p>
+                <p>3. Receptionist will instantly verify receipt and clear your invoice.</p>
               </div>
             )}
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-brand-500 to-indigo-600 font-extrabold text-white shadow-xl shadow-brand-500/25 hover:brightness-110 active:scale-95 transition-all text-xs flex items-center justify-center gap-2 min-h-[48px]"
+              className="w-full py-4 rounded-2xl bg-gradient-to-r from-brand-600 via-indigo-600 to-teal-600 font-extrabold text-white shadow-xl shadow-brand-500/25 hover:brightness-110 active:scale-95 transition-all text-xs sm:text-sm flex items-center justify-center gap-2 min-h-[48px] disabled:opacity-50"
             >
               <Lock className="w-4 h-4" />
-              {loading ? 'Authorizing Payment...' : `Pay $${bill.total} Now`}
+              {loading
+                ? 'Processing Payment...'
+                : method === 'upi'
+                ? `Confirm UPI Payment (₹${bill.total})`
+                : `Submit Cash Request (₹${bill.total})`}
             </button>
           </form>
         )}

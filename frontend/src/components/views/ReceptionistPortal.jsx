@@ -490,21 +490,49 @@ export default function ReceptionistPortal() {
     }
   };
 
+  const [selectedApptId, setSelectedApptId] = useState('');
+
+  // Pending visits that do NOT have a PAID bill yet (paid visits disappear automatically)
+  const pendingVisitsForBilling = appointments.filter((a) => {
+    if (a.status === 'CANCELLED') return false;
+    const existingBill = bills.find((b) => b.appointment?.id === a.id);
+    return !existingBill || existingBill.status !== 'PAID';
+  });
+
+  const pendingCashBills = bills.filter((b) => b.status === 'CASH_PENDING_VERIFICATION');
+
+  const handleVerifyCash = async (billId) => {
+    try {
+      await api.put(`/billing/${billId}/verify-cash`);
+      setBillMsg('✓ Cash Payment Verified! Invoice cleared and status updated to PAID.');
+      fetchData();
+      setTimeout(() => setBillMsg(''), 4000);
+    } catch (err) {
+      console.error(err);
+      setBillMsg('Error verifying cash payment.');
+    }
+  };
+
   const handleGenerateInvoice = async (e) => {
     e.preventDefault();
     try {
+      const selectedAppt = appointments.find((a) => String(a.id) === String(selectedApptId));
+      const pId = selectedAppt?.patient?.id || selectedPatientId || (patients[0]?.id || 1);
+      const dId = selectedAppt?.doctor?.id || selectedDoctorId || (doctors[0]?.id || 1);
+
       await api.post('/billing', {
-        patientId: selectedPatientId || (patients[0]?.id || 1),
-        doctorId: selectedDoctorId || (doctors[0]?.id || 1),
+        patientId: pId,
+        doctorId: dId,
+        appointmentId: selectedApptId ? Number(selectedApptId) : null,
         tax: Number(tax),
-        items: [{ description, amount: Number(amount) }]
+        items: [{ description: description || 'Medical Consultation & Treatment Fee', amount: Number(amount) }]
       });
-      setBillMsg('Official Invoice Created & Dispatched!');
+      setBillMsg('Official Invoice Generated & Dispatched for Visit Slot!');
       fetchData();
       setTimeout(() => setBillMsg(''), 3000);
     } catch (err) {
       console.error(err);
-      setBillMsg('Error creating invoice');
+      setBillMsg(err.response?.data?.message || 'Error creating invoice.');
     }
   };
 
@@ -1318,85 +1346,152 @@ export default function ReceptionistPortal() {
 
       {/* 4. EXPRESS BILLING SUB-TAB */}
       {activeSubTab === 'billing' && (
-        <div className="w-full max-w-3xl mx-auto glass-panel p-5 sm:p-8 rounded-3xl space-y-5 border border-slate-800 shadow-2xl">
-          <div className="border-b border-slate-800/80 pb-3">
-            <h2 className="text-lg sm:text-xl font-extrabold text-white flex items-center gap-2">
-              <CreditCard className="w-5 h-5 text-amber-400" /> Express Patient Billing & Invoice Creator
-            </h2>
-            <p className="text-xs text-slate-400">Generate digital invoice statements for consultation services.</p>
-          </div>
+        <div className="w-full max-w-3xl mx-auto space-y-6">
+          {/* Section A: Pending Cash Verification Requests */}
+          {pendingCashBills.length > 0 && (
+            <div className="glass-panel p-5 sm:p-6 rounded-3xl space-y-4 border border-amber-500/40 shadow-2xl bg-amber-500/10">
+              <div className="flex items-center justify-between border-b border-amber-500/30 pb-3">
+                <h3 className="text-base font-extrabold text-amber-300 flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-amber-400 animate-pulse" /> Pending Cash Payment Verification Requests ({pendingCashBills.length})
+                </h3>
+                <span className="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold">
+                  Action Required
+                </span>
+              </div>
 
-          {billMsg && (
-            <div className="p-3.5 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs sm:text-sm font-bold text-center animate-fade-in">
-              {billMsg}
+              <div className="space-y-3">
+                {pendingCashBills.map((b) => {
+                  const ptName = b.patient?.user ? `${b.patient.user.firstName} ${b.patient.user.lastName}` : 'Patient';
+                  const docName = b.doctor?.user ? `Dr. ${b.doctor.user.firstName} ${b.doctor.user.lastName}` : 'Doctor';
+
+                  return (
+                    <div key={b.id} className="p-4 rounded-2xl glass-card flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border border-amber-500/30">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-extrabold text-white text-sm">{ptName}</span>
+                          <span className="text-[10px] font-mono text-slate-400">Invoice #{b.id}</span>
+                        </div>
+                        <p className="text-xs text-slate-300">Doctor: <span className="font-bold text-teal-300">{docName}</span></p>
+                        <p className="text-xs text-amber-200 font-semibold mt-0.5">Submitted Cash Amount: <strong className="text-white font-extrabold">₹{b.total}</strong></p>
+                      </div>
+
+                      <button
+                        onClick={() => handleVerifyCash(b.id)}
+                        className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-lg flex items-center justify-center gap-1.5 transition-all active:scale-95 min-h-[40px]"
+                      >
+                        <CheckCircle2 className="w-4 h-4 text-white" /> Verify Cash Received
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
 
-          <form onSubmit={handleGenerateInvoice} className="space-y-4 text-xs sm:text-sm">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-              <LiquidSelect
-                label="Select Patient *"
-                value={selectedPatientId}
-                onChange={setSelectedPatientId}
-                options={patients.map((p) => ({
-                  label: `${p.user?.firstName} ${p.user?.lastName} (${p.user?.mobileNumber})`,
-                  value: p.id
-                }))}
-              />
-
-              <LiquidSelect
-                label="Assigned Doctor *"
-                value={selectedDoctorId}
-                onChange={setSelectedDoctorId}
-                options={doctors.map((d) => ({
-                  label: `Dr. ${d.user?.firstName} ${d.user?.lastName} (${d.department})`,
-                  value: d.id
-                }))}
-              />
+          {/* Section B: Express Invoice Creator */}
+          <div className="glass-panel p-5 sm:p-8 rounded-3xl space-y-5 border border-slate-800 shadow-2xl">
+            <div className="border-b border-slate-800/80 pb-3">
+              <h2 className="text-lg sm:text-xl font-extrabold text-white flex items-center gap-2">
+                <CreditCard className="w-5 h-5 text-amber-400" /> Express Patient Billing & Invoice Creator
+              </h2>
+              <p className="text-xs text-slate-400">Generate digital invoice statements for consultation visit slots.</p>
             </div>
 
-            <div>
-              <label className="font-bold text-slate-300 block mb-1">Service Description</label>
-              <input
-                type="text"
-                required
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="w-full p-3.5 rounded-2xl glass-input min-h-[46px]"
-              />
-            </div>
+            {billMsg && (
+              <div className="p-3.5 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs sm:text-sm font-bold text-center animate-fade-in">
+                {billMsg}
+              </div>
+            )}
 
-            <div className="grid grid-cols-2 gap-3">
+            <form onSubmit={handleGenerateInvoice} className="space-y-4 text-xs sm:text-sm">
               <div>
-                <label className="font-bold text-slate-300 block mb-1">Amount ($)</label>
-                <input
-                  type="number"
-                  required
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  className="w-full p-3.5 rounded-2xl glass-input font-black text-emerald-400 text-base min-h-[46px]"
+                <LiquidSelect
+                  label="Select Patient Visit Slot for Billing *"
+                  value={selectedApptId}
+                  onChange={(val) => {
+                    setSelectedApptId(val);
+                    const appt = appointments.find((a) => String(a.id) === String(val));
+                    if (appt) {
+                      setSelectedPatientId(appt.patient?.id || '');
+                      setSelectedDoctorId(appt.doctor?.id || '');
+                    }
+                  }}
+                  options={[
+                    { label: '-- Select Visit Slot for Billing --', value: '' },
+                    ...pendingVisitsForBilling.map((a) => ({
+                      label: `${a.patient?.user?.firstName || 'Patient'} ${a.patient?.user?.lastName || ''} with Dr. ${a.doctor?.user?.firstName || 'Doctor'} (${a.appointmentDate} @ ${a.appointmentTime})`,
+                      value: a.id
+                    }))
+                  ]}
+                />
+                <p className="text-[11px] text-slate-400 mt-1 italic">* Note: Once an invoice for a visit is paid, that visit slot automatically disappears from this list.</p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                <LiquidSelect
+                  label="Selected Patient *"
+                  value={selectedPatientId}
+                  onChange={setSelectedPatientId}
+                  options={patients.map((p) => ({
+                    label: `${p.user?.firstName} ${p.user?.lastName} (${p.user?.mobileNumber})`,
+                    value: p.id
+                  }))}
+                />
+
+                <LiquidSelect
+                  label="Assigned Doctor *"
+                  value={selectedDoctorId}
+                  onChange={setSelectedDoctorId}
+                  options={doctors.map((d) => ({
+                    label: `Dr. ${d.user?.firstName} ${d.user?.lastName} (${d.department})`,
+                    value: d.id
+                  }))}
                 />
               </div>
 
               <div>
-                <label className="font-bold text-slate-300 block mb-1">Tax Amount ($)</label>
+                <label className="font-bold text-slate-300 block mb-1">Service Description</label>
                 <input
-                  type="number"
+                  type="text"
                   required
-                  value={tax}
-                  onChange={(e) => setTax(e.target.value)}
-                  className="w-full p-3.5 rounded-2xl glass-input font-mono min-h-[46px]"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className="w-full p-3.5 rounded-2xl glass-input min-h-[46px]"
                 />
               </div>
-            </div>
 
-            <button
-              type="submit"
-              className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-600 via-brand-600 to-indigo-600 text-white font-extrabold shadow-xl shadow-amber-500/20 hover:brightness-110 active:scale-98 transition-all min-h-[50px] flex items-center justify-center gap-2 mt-2"
-            >
-              <CreditCard className="w-4 h-4" /> Issue & Dispatch Official Bill
-            </button>
-          </form>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-300 block mb-1">Amount (₹)</label>
+                  <input
+                    type="number"
+                    required
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    className="w-full p-3.5 rounded-2xl glass-input font-black text-emerald-400 text-base min-h-[46px]"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-300 block mb-1">Tax Amount (₹)</label>
+                  <input
+                    type="number"
+                    required
+                    value={tax}
+                    onChange={(e) => setTax(e.target.value)}
+                    className="w-full p-3.5 rounded-2xl glass-input font-mono min-h-[46px]"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-600 via-brand-600 to-indigo-600 text-white font-extrabold shadow-xl shadow-amber-500/20 hover:brightness-110 active:scale-98 transition-all min-h-[50px] flex items-center justify-center gap-2 mt-2"
+              >
+                <CreditCard className="w-4 h-4" /> Issue & Dispatch Official Bill
+              </button>
+            </form>
+          </div>
         </div>
       )}
 

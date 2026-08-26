@@ -1,8 +1,26 @@
 import React from 'react';
 import { X, FileText, Download, Printer, ShieldCheck, Stethoscope } from 'lucide-react';
+import api from '../../services/api';
 
 export default function PrescriptionModal({ rx, isOpen, onClose }) {
   if (!isOpen || !rx) return null;
+
+  const handleDownloadPdf = async () => {
+    try {
+      const response = await api.get(`/prescriptions/${rx.id}/pdf`, { responseType: 'blob' });
+      const blob = new Blob([response.data], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `AruClinic_Prescription_${rx.id}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Error downloading prescription PDF:', err);
+    }
+  };
 
   const handlePrint = () => {
     window.print();
@@ -82,11 +100,19 @@ export default function PrescriptionModal({ rx, isOpen, onClose }) {
 
         <div className="flex gap-2 pt-2">
           <button
+            onClick={handleDownloadPdf}
+            className="w-1/2 py-3 rounded-xl bg-brand-600 hover:bg-brand-500 font-bold text-white text-xs flex items-center justify-center gap-2 shadow-lg"
+          >
+            <Download className="w-4 h-4 text-white" />
+            Download PDF
+          </button>
+
+          <button
             onClick={handlePrint}
-            className="w-full py-3 rounded-xl glass-card font-bold text-white text-xs flex items-center justify-center gap-2 hover:bg-slate-800"
+            className="w-1/2 py-3 rounded-xl glass-card font-bold text-white text-xs flex items-center justify-center gap-2 hover:bg-slate-800 border border-slate-700"
           >
             <Printer className="w-4 h-4 text-brand-400" />
-            Print Prescription
+            Print Record
           </button>
         </div>
       </div>

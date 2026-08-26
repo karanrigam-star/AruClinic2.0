@@ -14,6 +14,9 @@ public interface BillingService {
     List<Bill> findByPatientId(Long patientId);
     List<Bill> findByDoctorId(Long doctorId);
     Bill createBill(Long patientId, Long doctorId, BigDecimal tax, List<BillItem> items);
+    Bill createBillWithAppointment(Long patientId, Long doctorId, Long appointmentId, BigDecimal tax, List<BillItem> items);
     Bill markAsPaid(Long billId);
+    Bill payWithMethod(Long billId, String paymentMethod, String transactionRef);
+    Bill verifyCashPayment(Long billId);
     Bill updateStatus(Long billId, String status);
 }

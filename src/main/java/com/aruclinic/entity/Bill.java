@@ -32,6 +32,10 @@ public class Bill {
     @JoinColumn(name = "doctor_id", nullable = false)
     private Doctor doctor;
 
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "appointment_id")
+    private Appointment appointment;
+
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal amount = BigDecimal.ZERO;
 
@@ -44,8 +48,14 @@ public class Bill {
     @Column(name = "invoice_date")
     private LocalDate invoiceDate;
 
-    @Column(length = 20)
-    private String status = "UNPAID"; // UNPAID, PAID, CANCELLED
+    @Column(length = 30)
+    private String status = "UNPAID"; // UNPAID, CASH_PENDING_VERIFICATION, PAID, CANCELLED
+
+    @Column(name = "payment_method", length = 30)
+    private String paymentMethod;
+
+    @Column(name = "payment_transaction_ref", length = 100)
+    private String paymentTransactionRef;
 
     @OneToMany(mappedBy = "bill", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<BillItem> items = new ArrayList<>();
@@ -64,6 +74,8 @@ public class Bill {
     public void setPatient(Patient patient) { this.patient = patient; }
     public Doctor getDoctor() { return doctor; }
     public void setDoctor(Doctor doctor) { this.doctor = doctor; }
+    public Appointment getAppointment() { return appointment; }
+    public void setAppointment(Appointment appointment) { this.appointment = appointment; }
     public BigDecimal getAmount() { return amount; }
     public void setAmount(BigDecimal amount) { this.amount = amount; }
     public BigDecimal getTax() { return tax; }
@@ -74,6 +86,10 @@ public class Bill {
     public void setInvoiceDate(LocalDate invoiceDate) { this.invoiceDate = invoiceDate; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public String getPaymentMethod() { return paymentMethod; }
+    public void setPaymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; }
+    public String getPaymentTransactionRef() { return paymentTransactionRef; }
+    public void setPaymentTransactionRef(String paymentTransactionRef) { this.paymentTransactionRef = paymentTransactionRef; }
     public List<BillItem> getItems() { return items; }
     public void setItems(List<BillItem> items) { this.items = items; }
 }

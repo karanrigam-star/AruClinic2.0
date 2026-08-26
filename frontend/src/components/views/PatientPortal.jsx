@@ -953,17 +953,21 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
                     <p className="text-2xl font-black text-white">${b.total}</p>
                   </div>
 
-                  {b.status !== 'PAID' ? (
+                  {b.status === 'PAID' ? (
+                    <div className="p-3 rounded-2xl bg-emerald-500/10 text-emerald-300 text-xs font-extrabold text-center border border-emerald-500/30 flex items-center justify-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Invoice Paid & Verified (₹{b.total})
+                    </div>
+                  ) : b.status === 'CASH_PENDING_VERIFICATION' ? (
+                    <div className="p-3 rounded-2xl bg-amber-500/20 text-amber-200 text-xs font-bold text-center border border-amber-500/40 flex items-center justify-center gap-1.5 animate-pulse">
+                      <Sparkles className="w-4 h-4 text-amber-400" /> Cash Submitted • Awaiting Desk Verification
+                    </div>
+                  ) : (
                     <button
                       onClick={() => onOpenPaymentModal(b)}
-                      className="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs font-extrabold shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-1.5 hover:brightness-110 min-h-[44px] mt-2"
+                      className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-brand-600 text-white text-xs font-extrabold shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-1.5 hover:brightness-110 active:scale-95 transition-all min-h-[46px] mt-2"
                     >
-                      <CreditCard className="w-4 h-4" /> Pay Now (${b.total})
+                      <CreditCard className="w-4 h-4" /> Pay Invoice (₹{b.total})
                     </button>
-                  ) : (
-                    <div className="p-2.5 rounded-2xl bg-emerald-500/10 text-emerald-300 text-xs font-bold text-center border border-emerald-500/20">
-                      ✓ Invoice Paid & Cleared
-                    </div>
                   )}
                 </div>
               ))}

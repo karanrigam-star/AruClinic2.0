@@ -72,4 +72,40 @@ public class PrescriptionController {
 
         return ResponseEntity.ok(prescription);
     }
+
+    @GetMapping("/{id}/pdf")
+    public ResponseEntity<byte[]> downloadPrescriptionPdf(@PathVariable Long id) {
+        return prescriptionService.findById(id).map(p -> {
+            String patientName = (p.getPatient() != null && p.getPatient().getUser() != null) ?
+                    (p.getPatient().getUser().getFirstName() + " " + p.getPatient().getUser().getLastName()) : "Patient";
+            String doctorName = (p.getDoctor() != null && p.getDoctor().getUser() != null) ?
+                    ("Dr. " + p.getDoctor().getUser().getFirstName() + " " + p.getDoctor().getUser().getLastName()) : "Doctor";
+            
+            StringBuilder medList = new StringBuilder();
+            if (p.getItems() != null) {
+                p.getItems().forEach(item -> medList.append(item.getMedicineName()).append(" (").append(item.getDosage() != null ? item.getDosage() : "").append(") - ").append(item.getDurationDays()).append(" Days; "));
+            }
+
+            java.io.ByteArrayInputStream bis = com.aruclinic.util.PdfHelper.generatePrescriptionPdf(
+                    String.valueOf(p.getId()),
+                    patientName,
+                    doctorName,
+                    p.getPrescriptionDate() != null ? p.getPrescriptionDate().toString() : LocalDate.now().toString(),
+                    p.getDiagnosis() != null && !p.getDiagnosis().isBlank() ? p.getDiagnosis() : "Clinical Consultation",
+                    medList.length() > 0 ? medList.toString() : "Prescribed Medication Advice"
+            );
+
+            byte[] pdfBytes;
+            try {
+                pdfBytes = bis.readAllBytes();
+            } catch (Exception e) {
+                pdfBytes = new byte[0];
+            }
+
+            return ResponseEntity.ok()
+                    .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=AruClinic_Prescription_" + id + ".pdf")
+                    .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+                    .body(pdfBytes);
+        }).orElse(ResponseEntity.notFound().build());
+    }
 }
