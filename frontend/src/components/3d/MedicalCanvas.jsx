@@ -92,10 +92,42 @@ const FloatingOrbs = () => {
   );
 };
 
+function StaticDna() {
+  return (
+    <svg viewBox="0 0 280 360" className="w-full h-full" aria-hidden="true">
+      <g transform="rotate(22 140 180)">
+        {Array.from({ length: 41 }, (_, i) => {
+          const y = 20 + i * 8;
+          const x = 62 * Math.cos(i * Math.PI / 10);
+          return <g key={i}>
+            <line x1={140-x} y1={y} x2={140+x} y2={y} stroke="#2dd4bf" strokeWidth="3" opacity=".5" />
+            <circle cx={140-x} cy={y} r="6" fill="#0d9488" />
+            <circle cx={140+x} cy={y} r="6" fill="#38bdf8" />
+          </g>;
+        })}
+      </g>
+    </svg>
+  );
+}
+
+class CanvasBoundary extends React.Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() { return this.state.failed ? <StaticDna /> : this.props.children; }
+}
+
 export default function MedicalCanvas() {
+  const [supported] = React.useState(() => {
+    try {
+      const gl = document.createElement('canvas').getContext('webgl2');
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+      return Boolean(gl);
+    } catch { return false; }
+  });
+  if (!supported) return <StaticDna />;
   return (
     <div className="w-full h-full relative cursor-grab active:cursor-grabbing">
-      <Canvas camera={{ position: [0, 0, 7], fov: 45 }}>
+      <CanvasBoundary><Canvas camera={{ position: [0, 0, 7], fov: 45 }}>
         <ambientLight intensity={0.7} />
         <directionalLight position={[10, 10, 5]} intensity={1.5} color="#ffffff" />
         <pointLight position={[-10, -10, -10]} intensity={0.8} color="#14b8a6" />
@@ -107,7 +139,7 @@ export default function MedicalCanvas() {
         <FloatingOrbs />
 
         <OrbitControls enableZoom={false} enablePan={false} autoRotate autoRotateSpeed={0.5} maxPolarAngle={Math.PI / 1.5} minPolarAngle={Math.PI / 3} />
-      </Canvas>
+      </Canvas></CanvasBoundary>
     </div>
   );
 }
