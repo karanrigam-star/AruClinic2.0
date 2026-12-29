@@ -2,9 +2,10 @@
 
 **Security status: Not production-ready until the draft security PR is reviewed and tested.**
 
-## Backend (Render web service)
+## Single-service deployment (Render web service)
 - Repository: `karanrigam-star/AruClinic2.0`.
-- Runtime: Docker, using root `Dockerfile`.
+- Runtime: Docker, using root `Dockerfile`; Docker builds the React frontend and packages it inside the Spring Boot JAR.
+- The React frontend and REST API share the same HTTPS origin. Production Vite `VITE_API_URL` is built as `/api`.
 - Branch: merge reviewed, passing changes to `main` only after validation.
 - Health endpoint: `/actuator/health` (verify actuator exposure before enabling health checks).
 - Render injects `PORT`; Spring Boot binds to this port.
@@ -18,12 +19,11 @@
 
 Optional: `ARUCLINIC_BOOTSTRAP_ADMIN_EMAIL` and `ARUCLINIC_BOOTSTRAP_ADMIN_PASSWORD` for one-time creation of an absent admin. Remove both after provisioning. Existing admin passwords are never reset on boot.
 
-## Frontend (Render Static Site)
-- Repository root directory: `frontend`.
-- Build command: `npm ci && npm run build`.
-- Publish directory: `dist`.
-- Build-time environment variable: `VITE_API_URL=https://YOUR_BACKEND_HOST/api`.
-- Configure a rewrite of `/*` to `/index.html` for SPA routes if necessary.
+## Single-origin frontend
+- The Docker multi-stage build compiles `frontend/` into Spring Boot's `static/` assets.
+- A separate Render static site is not needed for the basic single-service deployment.
+- Configure `VITE_UPI_VPA` at build time only after verifying that this is the clinic's payment address. Until configured, the UPI UI defaults to disabled.
+- Future client-side routes may require an explicit Spring SPA fallback route.
 
 ## Release blockers
 1. Run `mvn test` and `cd frontend && npm ci && npm run build` successfully.
