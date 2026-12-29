@@ -190,7 +190,7 @@ export default function AdminPortal() {
     setAddUserLoading(true);
 
     try {
-      await api.post('/auth/register', {
+      await api.post('/admin/users', {
         ...newUser,
         emergencyContact: newUser.emergencyContactPhone || newUser.mobileNumber
       });
@@ -240,7 +240,7 @@ export default function AdminPortal() {
       return;
     }
     try {
-      await api.post('/auth/reset-password', {
+      await api.post('/admin/users/reset-password', {
         email: user?.email || 'theinvisiblemask800@gmail.com',
         otpCode: 'ADMIN_BYPASS',
         newPassword: newPassword,
