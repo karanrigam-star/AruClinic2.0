@@ -10,5 +10,6 @@ import java.util.Optional;
 public interface OtpVerificationRepository extends JpaRepository<OtpVerification, Long> {
     Optional<OtpVerification> findTopByEmailAndVerifiedFalseOrderByCreatedAtDesc(String email);
     Optional<OtpVerification> findTopByMobileNumberAndVerifiedFalseOrderByCreatedAtDesc(String mobileNumber);
+    Optional<OtpVerification> findTopByEmailAndVerifiedTrueOrderByCreatedAtDesc(String email);
     Optional<OtpVerification> findTopByEmailAndOtpCodeAndVerifiedFalseOrderByCreatedAtDesc(String email, String otpCode);
 }

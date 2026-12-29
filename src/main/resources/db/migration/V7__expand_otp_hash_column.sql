@@ -1,0 +1,1 @@
+ALTER TABLE otp_verifications MODIFY COLUMN otp_code VARCHAR(100) NOT NULL;

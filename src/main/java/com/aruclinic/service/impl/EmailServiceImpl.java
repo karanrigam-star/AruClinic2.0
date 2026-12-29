@@ -35,7 +35,7 @@ public class EmailServiceImpl implements EmailService {
 
     @Override
     public void sendOtpEmail(String toEmail, String otpCode) {
-        String subject = "AruClinic 2.0 — Your Security OTP Code: " + otpCode;
+        String subject = "AruClinic 2.0 — Security Verification Code";
         String htmlBody = "<div style='font-family: Arial, sans-serif; background-color: #0f172a; color: #f8fafc; padding: 30px; border-radius: 20px; text-align: center; border: 1px solid #334155;'>"
                 + "<h1 style='color: #2dd4bf; margin-bottom: 5px;'>AruClinic 2.0</h1>"
                 + "<p style='color: #94a3b8; font-size: 14px;'>Next-Gen Digital Healthcare Authentication</p>"
@@ -52,7 +52,7 @@ public class EmailServiceImpl implements EmailService {
 
     @Override
     public void sendPasswordResetEmail(String toEmail, String oneTimeTokenOrOtp) {
-        String subject = "AruClinic 2.0 — Password Reset Verification Code: " + oneTimeTokenOrOtp;
+        String subject = "AruClinic 2.0 — Password Reset Code";
         String htmlBody = "<div style='font-family: Arial, sans-serif; background-color: #0f172a; color: #f8fafc; padding: 30px; border-radius: 20px; text-align: center; border: 1px solid #334155;'>"
                 + "<h1 style='color: #e11d48; margin-bottom: 5px;'>AruClinic 2.0</h1>"
                 + "<p style='color: #94a3b8; font-size: 14px;'>Account Password Recovery Service</p>"
@@ -88,9 +88,6 @@ public class EmailServiceImpl implements EmailService {
         System.out.println("====== [REAL-TIME GMAIL EMAIL DISPATCH INITIATED] ======");
         System.out.println("Recipient Gmail: " + toEmail);
         System.out.println("Subject: " + subject);
-        if (otpCode != null) {
-            System.out.println("SECURITY OTP CODE: " + otpCode);
-        }
 
         try {
             Map<String, Object> payload = new HashMap<>();
@@ -122,16 +119,16 @@ public class EmailServiceImpl implements EmailService {
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
             System.out.println("[BREVO API HTTP STATUS]: " + response.statusCode());
-            System.out.println("[BREVO API RESPONSE BODY]: " + response.body());
+            // Never log email-provider payloads or one-time verification codes.
 
             if (response.statusCode() >= 200 && response.statusCode() < 300) {
                 System.out.println("✓ Real-time OTP email successfully delivered via Brevo to: " + toEmail);
             } else {
-                System.err.println("⚠ Brevo Email delivery response status: " + response.statusCode() + " | " + response.body());
+                throw new IllegalStateException("Email delivery was rejected by the configured provider.");
             }
         } catch (Exception e) {
             System.err.println("✗ Exception during Brevo Email dispatch: " + e.getMessage());
-            e.printStackTrace();
+            throw new IllegalStateException("Email delivery failed; verify provider configuration.", e);
         }
         System.out.println("==================================================================");
     }

@@ -20,6 +20,7 @@ public class PatientController {
         return patientService.findAll();
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("@accessGuard.canReadPatient(#id, authentication)")
     @GetMapping("/{id}")
     public ResponseEntity<Patient> getPatientById(@PathVariable Long id) {
         return patientService.findById(id)
@@ -27,6 +28,7 @@ public class PatientController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("@accessGuard.canReadUser(#userId, authentication)")
     @GetMapping("/user/{userId}")
     public ResponseEntity<Patient> getPatientByUserId(@PathVariable Long userId) {
         return patientService.findByUserId(userId)
@@ -39,6 +41,7 @@ public class PatientController {
         return patientService.searchPatients(query);
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("@accessGuard.canReadPatient(#id, authentication)")
     @PutMapping("/{id}")
     public ResponseEntity<Patient> updatePatient(@PathVariable Long id, @RequestBody Patient patient) {
         return ResponseEntity.ok(patientService.updatePatient(id, patient));

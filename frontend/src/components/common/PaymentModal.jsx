@@ -3,7 +3,7 @@ import { X, CreditCard, ShieldCheck, CheckCircle2, Lock, Smartphone, Sparkles } 
 import api from '../../services/api';
 
 export default function PaymentModal({ bill, isOpen, onClose, onSuccess }) {
-  const [method, setMethod] = useState('upi'); // 'upi' | 'cash'
+  const [method, setMethod] = useState('cash'); // 'upi' | 'cash'
   const [utrRef, setUtrRef] = useState('');
   const [loading, setLoading] = useState(false);
   const [paidSuccess, setPaidSuccess] = useState(false);
@@ -20,7 +20,7 @@ export default function PaymentModal({ bill, isOpen, onClose, onSuccess }) {
     try {
       if (method === 'upi') {
         const cleanUtr = utrRef.trim();
-        if (cleanUtr.length < 6) {
+        if (!/^[0-9]{12}$/.test(cleanUtr)) {
           setErrorMsg('Please enter a valid 12-digit UPI Reference / UTR Number.');
           setLoading(false);
           return;
@@ -55,8 +55,10 @@ export default function PaymentModal({ bill, isOpen, onClose, onSuccess }) {
     }
   };
 
-  const upiUrl = `upi://pay?pa=aruclinic@upi&pn=AruClinic%20Healthcare&am=${bill.total}&tn=Invoice_${bill.id}&cu=INR`;
-  const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiUrl)}`;
+  const upiVpa = import.meta.env.VITE_UPI_VPA?.trim();
+  const upiReady = Boolean(upiVpa);
+  const upiUrl = upiReady ? `upi://pay?pa=${encodeURIComponent(upiVpa)}&pn=AruClinic%20Healthcare&am=${bill.total}&tn=Invoice_${bill.id}&cu=INR` : '';
+  const qrCodeUrl = upiReady ? `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiUrl)}` : '';
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-xl animate-fade-in touch-none">
@@ -82,8 +84,8 @@ export default function PaymentModal({ bill, isOpen, onClose, onSuccess }) {
         {paidSuccess ? (
           <div className="p-6 rounded-3xl bg-emerald-500/20 border border-emerald-500/40 text-center space-y-2 animate-scale-up">
             <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto animate-bounce" />
-            <h3 className="font-extrabold text-white text-base">Payment Successful!</h3>
-            <p className="text-xs text-emerald-300">Invoice #{bill.id} is verified & cleared via UPI.</p>
+            <h3 className="font-extrabold text-white text-base">UPI Verification Pending</h3>
+            <p className="text-xs text-emerald-300">Your payment reference was submitted for verification; the invoice is not yet paid.</p>
           </div>
         ) : cashSubmitted ? (
           <div className="p-6 rounded-3xl bg-amber-500/20 border border-amber-500/40 text-center space-y-2 animate-scale-up">
@@ -102,7 +104,7 @@ export default function PaymentModal({ bill, isOpen, onClose, onSuccess }) {
                 <p className="text-2xl font-black text-white">₹{bill.total}</p>
               </div>
               <span className="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-bold border border-emerald-500/30">
-                100% Encrypted
+                Payment request
               </span>
             </div>
 
@@ -116,7 +118,8 @@ export default function PaymentModal({ bill, isOpen, onClose, onSuccess }) {
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => setMethod('upi')}
+                onClick={() => upiReady && setMethod('upi')}
+                disabled={!upiReady}
                 className={`p-3 rounded-2xl border text-xs font-extrabold flex flex-col items-center gap-1 transition-all ${
                   method === 'upi'
                     ? 'bg-gradient-to-r from-teal-600 to-brand-600 text-white border-teal-400 shadow-lg'
@@ -124,7 +127,7 @@ export default function PaymentModal({ bill, isOpen, onClose, onSuccess }) {
                 }`}
               >
                 <Smartphone className="w-5 h-5 text-teal-300" />
-                Pay via Instant UPI QR
+                {upiReady ? 'Pay via UPI (verification required)' : 'UPI temporarily unavailable'}
               </button>
 
               <button
@@ -148,14 +151,14 @@ export default function PaymentModal({ bill, isOpen, onClose, onSuccess }) {
                 <div className="w-36 h-36 bg-white p-2 rounded-2xl mx-auto shadow-inner border border-slate-300">
                   <img src={qrCodeUrl} alt="UPI QR Code" className="w-full h-full object-contain" />
                 </div>
-                <p className="text-[11px] font-mono text-teal-300 font-semibold">VPA: aruclinic@upi</p>
+                <p className="text-[11px] font-mono text-teal-300 font-semibold">VPA: {upiVpa}</p>
 
                 {/* Direct UPI App Deep-Links */}
                 <div className="pt-1 space-y-1.5 border-t border-slate-800/80">
                   <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Tap to Open App Directly:</p>
                   <div className="grid grid-cols-2 gap-2 text-[11px]">
                     <a
-                      href={`intent://pay?pa=aruclinic@upi&pn=AruClinic%20Healthcare&am=${bill.total}&tn=Invoice_${bill.id}&cu=INR#Intent;scheme=upi;package=com.google.android.apps.nbu.paisa.user;end`}
+                      href={`intent://pay?pa=${encodeURIComponent(upiVpa)}&pn=AruClinic%20Healthcare&am=${bill.total}&tn=Invoice_${bill.id}&cu=INR#Intent;scheme=upi;package=com.google.android.apps.nbu.paisa.user;end`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-teal-300 font-bold flex items-center justify-center gap-1.5 transition-all shadow active:scale-95 min-h-[38px]"
@@ -165,7 +168,7 @@ export default function PaymentModal({ bill, isOpen, onClose, onSuccess }) {
                     </a>
 
                     <a
-                      href={`intent://pay?pa=aruclinic@upi&pn=AruClinic%20Healthcare&am=${bill.total}&tn=Invoice_${bill.id}&cu=INR#Intent;scheme=upi;package=com.phonepe.app;end`}
+                      href={`intent://pay?pa=${encodeURIComponent(upiVpa)}&pn=AruClinic%20Healthcare&am=${bill.total}&tn=Invoice_${bill.id}&cu=INR#Intent;scheme=upi;package=com.phonepe.app;end`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-indigo-300 font-bold flex items-center justify-center gap-1.5 transition-all shadow active:scale-95 min-h-[38px]"
@@ -175,7 +178,7 @@ export default function PaymentModal({ bill, isOpen, onClose, onSuccess }) {
                     </a>
 
                     <a
-                      href={`intent://pay?pa=aruclinic@upi&pn=AruClinic%20Healthcare&am=${bill.total}&tn=Invoice_${bill.id}&cu=INR#Intent;scheme=upi;package=net.one97.paytm;end`}
+                      href={`intent://pay?pa=${encodeURIComponent(upiVpa)}&pn=AruClinic%20Healthcare&am=${bill.total}&tn=Invoice_${bill.id}&cu=INR#Intent;scheme=upi;package=net.one97.paytm;end`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-cyan-300 font-bold flex items-center justify-center gap-1.5 transition-all shadow active:scale-95 min-h-[38px]"

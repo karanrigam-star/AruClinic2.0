@@ -23,6 +23,7 @@ public class AppointmentController {
         return appointmentService.findAll();
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("@accessGuard.canReadAppointment(#id, authentication)")
     @GetMapping("/{id}")
     public ResponseEntity<Appointment> getAppointmentById(@PathVariable Long id) {
         return appointmentService.findById(id)
@@ -30,16 +31,19 @@ public class AppointmentController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("@accessGuard.canReadPatient(#patientId, authentication)")
     @GetMapping("/patient/{patientId}")
     public List<Appointment> getAppointmentsByPatient(@PathVariable Long patientId) {
         return appointmentService.findByPatientId(patientId);
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("@accessGuard.canReadDoctor(#doctorId, authentication)")
     @GetMapping("/doctor/{doctorId}")
     public List<Appointment> getAppointmentsByDoctor(@PathVariable Long doctorId) {
         return appointmentService.findByDoctorId(doctorId);
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("@accessGuard.canBookAppointment(#req, authentication)")
     @PostMapping
     public ResponseEntity<Appointment> createAppointment(@RequestBody Map<String, Object> req) {
         Long patientId = Long.valueOf(req.get("patientId").toString());
@@ -52,12 +56,14 @@ public class AppointmentController {
         return ResponseEntity.ok(appointment);
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("@accessGuard.isStaff(authentication)")
     @PutMapping("/{id}/status")
     public ResponseEntity<Appointment> updateStatus(@PathVariable Long id, @RequestBody Map<String, String> req) {
         AppointmentStatus status = AppointmentStatus.valueOf(req.get("status").toUpperCase());
         return ResponseEntity.ok(appointmentService.updateStatus(id, status));
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("@accessGuard.canReadAppointment(#id, authentication)")
     @PutMapping("/{id}/reschedule")
     public ResponseEntity<Appointment> reschedule(@PathVariable Long id, @RequestBody Map<String, String> req) {
         LocalDate date = LocalDate.parse(req.get("appointmentDate"));
@@ -66,6 +72,7 @@ public class AppointmentController {
         return ResponseEntity.ok(appointmentService.rescheduleWithReason(id, date, timeStr, reason));
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("@accessGuard.canReadAppointment(#id, authentication)")
     @PutMapping("/{id}/cancel")
     public ResponseEntity<?> cancelWithReason(@PathVariable Long id, @RequestBody Map<String, String> req) {
         String reason = req.getOrDefault("reason", "Cancelled by user");
@@ -73,6 +80,7 @@ public class AppointmentController {
         return ResponseEntity.ok(Map.of("message", "Appointment cancelled successfully"));
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("@accessGuard.canReadAppointment(#id, authentication)")
     @DeleteMapping("/{id}")
     public ResponseEntity<?> cancelAppointment(@PathVariable Long id, @RequestParam(required = false) String reason) {
         appointmentService.cancelAppointmentWithReason(id, reason != null ? reason : "Cancelled by user");

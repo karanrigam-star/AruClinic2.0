@@ -24,6 +24,7 @@ public class PrescriptionController {
         return prescriptionService.findAll();
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("@accessGuard.canReadPrescription(#id, authentication)")
     @GetMapping("/{id}")
     public ResponseEntity<Prescription> getPrescriptionById(@PathVariable Long id) {
         return prescriptionService.findById(id)
@@ -31,16 +32,19 @@ public class PrescriptionController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("@accessGuard.canReadPatient(#patientId, authentication)")
     @GetMapping("/patient/{patientId}")
     public List<Prescription> getPrescriptionsByPatient(@PathVariable Long patientId) {
         return prescriptionService.findByPatientId(patientId);
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("@accessGuard.canReadDoctor(#doctorId, authentication)")
     @GetMapping("/doctor/{doctorId}")
     public List<Prescription> getPrescriptionsByDoctor(@PathVariable Long doctorId) {
         return prescriptionService.findByDoctorId(doctorId);
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("@accessGuard.canCreatePrescription(#req, authentication)")
     @PostMapping
     public ResponseEntity<Prescription> createPrescription(@RequestBody Map<String, Object> req) {
         Long patientId = Long.valueOf(req.get("patientId").toString());
@@ -73,6 +77,7 @@ public class PrescriptionController {
         return ResponseEntity.ok(prescription);
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("@accessGuard.canReadPrescription(#id, authentication)")
     @GetMapping("/{id}/pdf")
     public ResponseEntity<byte[]> downloadPrescriptionPdf(@PathVariable Long id) {
         return prescriptionService.findById(id).map(p -> {

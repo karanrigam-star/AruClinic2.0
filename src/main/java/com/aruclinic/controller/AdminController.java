@@ -32,6 +32,22 @@ public class AdminController {
     @Autowired
     private BillingService billingService;
 
+    @PostMapping("/users")
+    public ResponseEntity<?> createStaffUser(@jakarta.validation.Valid @RequestBody com.aruclinic.dto.RegisterRequest request) {
+        return ResponseEntity.ok(userService.registerUser(request));
+    }
+
+    @PostMapping("/users/reset-password")
+    public ResponseEntity<?> resetUserPassword(@RequestBody Map<String, String> request) {
+        String email = request.get("email");
+        String password = request.get("newPassword");
+        if (email == null || password == null || password.length() < 12) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Email and password of at least 12 characters are required."));
+        }
+        userService.resetPassword(email, password);
+        return ResponseEntity.ok(Map.of("message", "Account password updated"));
+    }
+
     @GetMapping("/users")
     public List<User> getAllUsers() {
         return userService.findAllUsers();

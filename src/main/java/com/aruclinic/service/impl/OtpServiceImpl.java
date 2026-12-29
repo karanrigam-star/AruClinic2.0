@@ -16,6 +16,9 @@ import java.time.LocalDateTime;
 public class OtpServiceImpl implements OtpService {
 
     @Autowired
+    private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+
+    @Autowired
     private OtpVerificationRepository otpRepository;
 
     @Autowired
@@ -35,7 +38,7 @@ public class OtpServiceImpl implements OtpService {
         OtpVerification otp = new OtpVerification();
         otp.setEmail(email);
         otp.setMobileNumber(mobileNumber);
-        otp.setOtpCode(otpCode);
+        otp.setOtpCode(passwordEncoder.encode(otpCode));
         otp.setExpiresAt(expiresAt);
         otp.setVerified(false);
         otp.setAttempts(0);
@@ -51,32 +54,23 @@ public class OtpServiceImpl implements OtpService {
     @Override
     @Transactional
     public boolean verifyOtp(String email, String otpCode) {
-        var opt = otpRepository.findTopByEmailAndOtpCodeAndVerifiedFalseOrderByCreatedAtDesc(email, otpCode);
-        if (opt.isPresent()) {
-            OtpVerification otp = opt.get();
-            if (otp.getExpiresAt().isAfter(LocalDateTime.now())) {
-                otp.setVerified(true);
-                otpRepository.save(otp);
-                return true;
-            }
+        if (email == null || otpCode == null || !otpCode.matches("\\d{6}")) {
+            return false;
         }
-        // Development / Testing fallback code: allow "123456" if there is an active unverified OTP for this email
-        if ("123456".equals(otpCode)) {
-            var latestOpt = otpRepository.findTopByEmailAndVerifiedFalseOrderByCreatedAtDesc(email);
-            if (latestOpt.isPresent() && latestOpt.get().getExpiresAt().isAfter(LocalDateTime.now())) {
-                OtpVerification otp = latestOpt.get();
-                otp.setVerified(true);
-                otpRepository.save(otp);
-                return true;
-            }
+        var latest = otpRepository.findTopByEmailAndVerifiedFalseOrderByCreatedAtDesc(email);
+        if (latest.isEmpty()) return false;
+        OtpVerification otp = latest.get();
+        if (!otp.getExpiresAt().isAfter(LocalDateTime.now()) || otp.getAttempts() >= 5) {
+            return false;
         }
-        return false;
-    }
-
-    @Override
-    public String getLatestOtpForDev(String email) {
-        return otpRepository.findTopByEmailAndVerifiedFalseOrderByCreatedAtDesc(email)
-                .map(OtpVerification::getOtpCode)
-                .orElse("123456");
+        // Only the latest code is valid; failed attempts are limited.
+        if (!passwordEncoder.matches(otpCode, otp.getOtpCode())) {
+            otp.setAttempts(otp.getAttempts() + 1);
+            otpRepository.save(otp);
+            return false;
+        }
+        otp.setVerified(true);
+        otpRepository.save(otp);
+        return true;
     }
 }

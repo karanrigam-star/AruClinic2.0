@@ -24,6 +24,7 @@ public class BillingController {
         return billingService.findAll();
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("@accessGuard.canReadBill(#id, authentication)")
     @GetMapping("/{id}")
     public ResponseEntity<Bill> getBillById(@PathVariable Long id) {
         return billingService.findById(id)
@@ -31,11 +32,13 @@ public class BillingController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("@accessGuard.canReadPatient(#patientId, authentication)")
     @GetMapping("/patient/{patientId}")
     public List<Bill> getBillsByPatient(@PathVariable Long patientId) {
         return billingService.findByPatientId(patientId);
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("@accessGuard.canReadDoctor(#doctorId, authentication)")
     @GetMapping("/doctor/{doctorId}")
     public List<Bill> getBillsByDoctor(@PathVariable Long doctorId) {
         return billingService.findByDoctorId(doctorId);
@@ -64,6 +67,7 @@ public class BillingController {
         return ResponseEntity.ok(bill);
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("@accessGuard.canReadBill(#id, authentication)")
     @PutMapping("/{id}/pay")
     public ResponseEntity<Bill> payBill(@PathVariable Long id, @RequestBody(required = false) Map<String, String> req) {
         String paymentMethod = (req != null && req.containsKey("paymentMethod")) ? req.get("paymentMethod") : "UPI";
