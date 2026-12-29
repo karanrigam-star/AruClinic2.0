@@ -109,7 +109,7 @@ public class BillingServiceImpl implements BillingService {
     @Override
     @Transactional
     public Bill markAsPaid(Long billId) {
-        return payWithMethod(billId, "ONLINE", "DIRECT_PAY");
+        throw new UnsupportedOperationException("Payment may only be confirmed after independent payment verification.");
     }
 
     @Override
@@ -122,7 +122,10 @@ public class BillingServiceImpl implements BillingService {
             throw new RuntimeException("This invoice has already been paid and cleared.");
         }
 
-        bill.setPaymentMethod(paymentMethod);
+        if (!"CASH".equalsIgnoreCase(paymentMethod) && !"UPI".equalsIgnoreCase(paymentMethod)) {
+            throw new IllegalArgumentException("Unsupported payment method");
+        }
+        bill.setPaymentMethod(paymentMethod.toUpperCase());
         bill.setPaymentTransactionRef(transactionRef);
 
         if ("CASH".equalsIgnoreCase(paymentMethod)) {
@@ -142,24 +145,12 @@ public class BillingServiceImpl implements BillingService {
                 });
             } catch (Exception ignored) {}
         } else {
-            // UPI / Instant Payment
-            bill.setStatus("PAID");
-            billRepository.save(bill);
-
-            String ptName = (bill.getPatient() != null && bill.getPatient().getUser() != null) ?
-                    (bill.getPatient().getUser().getFirstName() + " " + bill.getPatient().getUser().getLastName()) : "Patient";
-            String msg = "Payment Confirmed! Patient " + ptName + " cleared Invoice #" + bill.getId() + " (₹" + bill.getTotal() + ") via UPI.";
-
-            if (bill.getPatient() != null && bill.getPatient().getUser() != null) {
-                try { notificationService.sendNotification(bill.getPatient().getUser().getId(), "Payment Successful! Your invoice #" + bill.getId() + " (₹" + bill.getTotal() + ") has been paid via UPI."); } catch (Exception ignored) {}
+            // A user-provided UTR is only a claim; never treat it as payment confirmation.
+            if (transactionRef == null || !transactionRef.matches("[0-9]{12}")) {
+                throw new IllegalArgumentException("A valid 12-digit UPI transaction reference is required.");
             }
-            try {
-                userRepository.findAll().forEach(u -> {
-                    if (u.getRoles() != null && u.getRoles().stream().anyMatch(r -> r.getName().name().equals("ROLE_ADMIN") || r.getName().name().equals("ROLE_RECEPTIONIST"))) {
-                        try { notificationService.sendNotification(u.getId(), msg); } catch (Exception ignored) {}
-                    }
-                });
-            } catch (Exception ignored) {}
+            bill.setStatus("UPI_PENDING_VERIFICATION");
+            billRepository.save(bill);
         }
 
         return bill;
@@ -171,6 +162,9 @@ public class BillingServiceImpl implements BillingService {
         Bill bill = billRepository.findById(billId)
                 .orElseThrow(() -> new RuntimeException("Bill not found"));
 
+        if (!"CASH_PENDING_VERIFICATION".equals(bill.getStatus()) || !"CASH".equals(bill.getPaymentMethod())) {
+            throw new IllegalStateException("Only pending cash payments can be verified.");
+        }
         bill.setStatus("PAID");
         if (bill.getPaymentTransactionRef() == null || bill.getPaymentTransactionRef().isBlank()) {
             bill.setPaymentTransactionRef("CASH_VERIFIED_BY_RECEPTIONIST");
@@ -192,7 +186,6 @@ public class BillingServiceImpl implements BillingService {
     public Bill updateStatus(Long billId, String status) {
         Bill bill = billRepository.findById(billId)
                 .orElseThrow(() -> new RuntimeException("Bill not found"));
-        bill.setStatus(status);
-        return billRepository.save(bill);
+        throw new UnsupportedOperationException("Arbitrary invoice status updates are disabled. Use a verified payment workflow.");
     }
 }
