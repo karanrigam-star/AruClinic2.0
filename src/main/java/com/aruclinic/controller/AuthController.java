@@ -25,6 +25,9 @@ import java.util.stream.Collectors;
 public class AuthController {
 
     @Autowired
+    private com.aruclinic.repository.OtpVerificationRepository otpRepository;
+
+    @Autowired
     private AuthenticationManager authenticationManager;
 
     @Autowired
@@ -129,6 +132,13 @@ public class AuthController {
     public ResponseEntity<?> registerUser(@Valid @RequestBody RegisterRequest registerRequest) {
         // Public self-registration must never assign staff or administrator roles.
         registerRequest.setRole("ROLE_PATIENT");
+        boolean verified = otpRepository.findTopByEmailAndVerifiedTrueOrderByCreatedAtDesc(registerRequest.getEmail())
+                .filter(otp -> otp.getExpiresAt().isAfter(java.time.LocalDateTime.now()))
+                .filter(otp -> registerRequest.getMobileNumber().equals(otp.getMobileNumber()))
+                .isPresent();
+        if (!verified) {
+            return ResponseEntity.status(403).body(Map.of("message", "Email verification is required before registration."));
+        }
         User registeredUser = userService.registerUser(registerRequest);
 
         UserDetails userDetails = customUserDetailsService.loadUserByUsername(registeredUser.getEmail());
