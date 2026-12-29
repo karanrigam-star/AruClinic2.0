@@ -84,11 +84,10 @@ public class EmailServiceImpl implements EmailService {
     }
 
     private void dispatchBrevoEmail(String toEmail, String subject, String htmlBody, String otpCode) {
-        System.out.println("==================================================================");
-        System.out.println("====== [REAL-TIME GMAIL EMAIL DISPATCH INITIATED] ======");
-        System.out.println("Recipient Gmail: " + toEmail);
-        System.out.println("Subject: " + subject);
-
+        if (brevoApiKey == null || brevoApiKey.isBlank()) {
+            System.err.println("BREVO_RESULT CATEGORY=KEY_MISSING");
+            throw new IllegalStateException("Email delivery failed; verify provider configuration.");
+        }
         try {
             Map<String, Object> payload = new HashMap<>();
 
@@ -118,18 +117,33 @@ public class EmailServiceImpl implements EmailService {
 
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
-            System.out.println("[BREVO API HTTP STATUS]: " + response.statusCode());
-            // Never log email-provider payloads or one-time verification codes.
-
-            if (response.statusCode() >= 200 && response.statusCode() < 300) {
-                System.out.println("✓ Real-time OTP email successfully delivered via Brevo to: " + toEmail);
-            } else {
-                throw new IllegalStateException("Email delivery was rejected by the configured provider.");
+            int status = response.statusCode();
+            if (status >= 200 && status < 300) {
+                System.out.println("BREVO_RESULT STATUS=" + status + " CATEGORY=ACCEPTED");
+                return;
             }
+            System.err.println("BREVO_RESULT STATUS=" + status + " CATEGORY=" + rejection(status, response.body()));
         } catch (Exception e) {
-            System.err.println("✗ Exception during Brevo Email dispatch: " + e.getMessage());
-            throw new IllegalStateException("Email delivery failed; verify provider configuration.", e);
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+            String reason = e instanceof java.net.http.HttpTimeoutException ? "TIMEOUT"
+                    : e instanceof IllegalArgumentException ? "REQUEST_CONFIG"
+                    : e instanceof java.io.IOException ? "IO_ERROR" : "REQUEST_ERROR";
+            System.err.println("BREVO_RESULT CATEGORY=" + reason);
         }
-        System.out.println("==================================================================");
+        throw new IllegalStateException("Email delivery failed; verify provider configuration.");
+    }
+
+    // Only emit fixed categories. Provider responses may contain sensitive details.
+    private String rejection(int status, String body) {
+        String detail = body == null ? "" : body.toLowerCase(Locale.ROOT);
+        if (detail.contains("ip address") || detail.contains("unauthorized ip")
+                || detail.contains("unrecognised ip") || detail.contains("unrecognized ip")) return "IP_RESTRICTION";
+        if (detail.contains("key not found") || detail.contains("invalid api key")
+                || detail.contains("invalid api-key")) return "KEY_REJECTED";
+        if (detail.contains("scope") || detail.contains("permission")) return "PERMISSION";
+        if (detail.contains("sender")) return "SENDER";
+        if (status == 401) return "AUTH_UNSPECIFIED";
+        if (status == 429) return "RATE_LIMIT";
+        return "OTHER";
     }
 }
