@@ -16,6 +16,9 @@ import java.time.LocalDateTime;
 public class OtpServiceImpl implements OtpService {
 
     @Autowired
+    private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+
+    @Autowired
     private OtpVerificationRepository otpRepository;
 
     @Autowired
@@ -35,7 +38,7 @@ public class OtpServiceImpl implements OtpService {
         OtpVerification otp = new OtpVerification();
         otp.setEmail(email);
         otp.setMobileNumber(mobileNumber);
-        otp.setOtpCode(otpCode);
+        otp.setOtpCode(passwordEncoder.encode(otpCode));
         otp.setExpiresAt(expiresAt);
         otp.setVerified(false);
         otp.setAttempts(0);
@@ -61,7 +64,7 @@ public class OtpServiceImpl implements OtpService {
             return false;
         }
         // Only the latest code is valid; failed attempts are limited.
-        if (!otp.getOtpCode().equals(otpCode)) {
+        if (!passwordEncoder.matches(otpCode, otp.getOtpCode())) {
             otp.setAttempts(otp.getAttempts() + 1);
             otpRepository.save(otp);
             return false;
