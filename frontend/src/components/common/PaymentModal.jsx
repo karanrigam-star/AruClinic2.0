@@ -20,7 +20,7 @@ export default function PaymentModal({ bill, isOpen, onClose, onSuccess }) {
     try {
       if (method === 'upi') {
         const cleanUtr = utrRef.trim();
-        if (cleanUtr.length < 6) {
+        if (!/^[0-9]{12}$/.test(cleanUtr)) {
           setErrorMsg('Please enter a valid 12-digit UPI Reference / UTR Number.');
           setLoading(false);
           return;
@@ -82,8 +82,8 @@ export default function PaymentModal({ bill, isOpen, onClose, onSuccess }) {
         {paidSuccess ? (
           <div className="p-6 rounded-3xl bg-emerald-500/20 border border-emerald-500/40 text-center space-y-2 animate-scale-up">
             <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto animate-bounce" />
-            <h3 className="font-extrabold text-white text-base">Payment Successful!</h3>
-            <p className="text-xs text-emerald-300">Invoice #{bill.id} is verified & cleared via UPI.</p>
+            <h3 className="font-extrabold text-white text-base">UPI Verification Pending</h3>
+            <p className="text-xs text-emerald-300">Your payment reference was submitted for verification; the invoice is not yet paid.</p>
           </div>
         ) : cashSubmitted ? (
           <div className="p-6 rounded-3xl bg-amber-500/20 border border-amber-500/40 text-center space-y-2 animate-scale-up">
@@ -102,7 +102,7 @@ export default function PaymentModal({ bill, isOpen, onClose, onSuccess }) {
                 <p className="text-2xl font-black text-white">₹{bill.total}</p>
               </div>
               <span className="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-bold border border-emerald-500/30">
-                100% Encrypted
+                Payment request
               </span>
             </div>
 
