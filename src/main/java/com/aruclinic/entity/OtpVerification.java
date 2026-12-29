@@ -25,7 +25,7 @@ public class OtpVerification {
     @Column(name = "mobile_number", nullable = false, length = 20)
     private String mobileNumber;
 
-    @Column(name = "otp_code", nullable = false, length = 10)
+    @Column(name = "otp_code", nullable = false, length = 100)
     private String otpCode;
 
     @Column(name = "expires_at", nullable = false)
