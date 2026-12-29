@@ -51,33 +51,9 @@ public class AuthController {
     // Direct Login Endpoint
     @PostMapping("/login")
     public ResponseEntity<?> authenticateUser(@Valid @RequestBody LoginRequest loginRequest) {
-        Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(loginRequest.getEmail(), loginRequest.getPassword())
-        );
-
-        SecurityContextHolder.getContext().setAuthentication(authentication);
-        String jwt = tokenProvider.generateToken(authentication);
-
-        User user = userService.findByEmail(loginRequest.getEmail())
-                .orElseThrow(() -> new RuntimeException("User not found"));
-
-        Set<String> roles = user.getRoles().stream()
-                .map(r -> r.getName().name())
-                .collect(Collectors.toSet());
-
-        AuthResponse response = new AuthResponse(
-                jwt,
-                user.getId(),
-                user.getEmail(),
-                user.getFirstName(),
-                user.getLastName(),
-                roles
-        );
-
-        patientService.findByUserId(user.getId()).ifPresent(p -> response.setPatientId(p.getId()));
-        doctorService.findByUserId(user.getId()).ifPresent(d -> response.setDoctorId(d.getId()));
-
-        return ResponseEntity.ok(response);
+        return ResponseEntity.status(403).body(Map.of(
+                "message", "Password-only login is disabled. Please use OTP verification."
+        ));
     }
 
     // Step 1 of 2FA Login: Verify Password Credentials & Dispatch Real-Time Brevo Email OTP
@@ -92,12 +68,11 @@ public class AuthController {
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         // 2. Generate and send real-time Brevo OTP to user's registered Gmail
-        OtpVerification otp = otpService.generateAndSendOtp(user.getEmail(), user.getMobileNumber());
+        otpService.generateAndSendOtp(user.getEmail(), user.getMobileNumber());
 
         return ResponseEntity.ok(Map.of(
                 "requiresOtp", true,
                 "email", user.getEmail(),
-                "otpCodeForDev", otp.getOtpCode(),
                 "message", "2-Factor Security OTP code dispatched to " + user.getEmail()
         ));
     }
@@ -152,6 +127,8 @@ public class AuthController {
 
     @PostMapping("/register")
     public ResponseEntity<?> registerUser(@Valid @RequestBody RegisterRequest registerRequest) {
+        // Public self-registration must never assign staff or administrator roles.
+        registerRequest.setRole("ROLE_PATIENT");
         User registeredUser = userService.registerUser(registerRequest);
 
         UserDetails userDetails = customUserDetailsService.loadUserByUsername(registeredUser.getEmail());
@@ -184,11 +161,10 @@ public class AuthController {
 
     @PostMapping("/otp/send")
     public ResponseEntity<?> sendOtp(@Valid @RequestBody OtpRequest request) {
-        OtpVerification otp = otpService.generateAndSendOtp(request.getEmail(), request.getMobileNumber());
+        otpService.generateAndSendOtp(request.getEmail(), request.getMobileNumber());
         return ResponseEntity.ok(Map.of(
                 "message", "OTP sent successfully to email",
-                "email", request.getEmail(),
-                "otpCodeForDev", otp.getOtpCode()
+                "email", request.getEmail()
         ));
     }
 
@@ -204,12 +180,12 @@ public class AuthController {
     @PostMapping("/forgot-password")
     public ResponseEntity<?> forgotPassword(@RequestBody Map<String, String> request) {
         String email = request.get("email");
-        User user = userService.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Email not registered"));
-        OtpVerification otp = otpService.generateAndSendOtp(email, user.getMobileNumber());
+        if (email != null && !email.isBlank()) {
+            userService.findByEmail(email)
+                .ifPresent(user -> otpService.generateAndSendOtp(email, user.getMobileNumber()));
+        }
         return ResponseEntity.ok(Map.of(
-                "message", "Password reset OTP sent to registered email",
-                "otpCodeForDev", otp.getOtpCode()
+                "message", "If the account exists, a password reset code has been sent."
         ));
     }
 
@@ -219,6 +195,9 @@ public class AuthController {
         String otpCode = request.get("otpCode");
         String newPassword = request.get("newPassword");
 
+        if (email == null || otpCode == null || newPassword == null || newPassword.length() < 12) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Valid email, OTP, and a password of at least 12 characters are required."));
+        }
         if (otpService.verifyOtp(email, otpCode)) {
             userService.resetPassword(email, newPassword);
             return ResponseEntity.ok(Map.of("message", "Password reset successfully. You can now login."));
