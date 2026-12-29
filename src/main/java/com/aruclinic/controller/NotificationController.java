@@ -16,11 +16,13 @@ public class NotificationController {
     @Autowired
     private NotificationService notificationService;
 
+    @org.springframework.security.access.prepost.PreAuthorize("@accessGuard.canReadUser(#userId, authentication)")
     @GetMapping("/user/{userId}")
     public List<Notification> getNotificationsForUser(@PathVariable Long userId) {
         return notificationService.findByUserId(userId);
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("@accessGuard.isStaff(authentication)")
     @PostMapping
     public ResponseEntity<Notification> sendNotification(@RequestBody Map<String, Object> req) {
         Long userId = Long.valueOf(req.get("userId").toString());
