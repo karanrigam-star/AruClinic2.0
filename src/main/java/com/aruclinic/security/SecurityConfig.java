@@ -55,6 +55,7 @@ public class SecurityConfig {
                     "/api/auth/register", "/api/auth/otp/send", "/api/auth/otp/verify",
                     "/api/auth/forgot-password", "/api/auth/reset-password"
                 ).permitAll()
+                .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/favicon.ico", "/robots.txt").permitAll()
                 .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/location/pincode/**").permitAll()
                 .requestMatchers("/api/dev/**", "/h2-console/**", "/v3/api-docs/**",
