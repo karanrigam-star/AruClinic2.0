@@ -19,8 +19,16 @@ public class BookingMessages {
     @Value("${BREVO_WHATSAPP_SENDER:}") private String waSender;
     @Value("${BREVO_WHATSAPP_TEMPLATE_ID:}") private String template;
 
+    @Value("${META_TEST_PHONE_NUMBER_ID:}") private String metaId = "";
+    @Value("${META_TEST_ACCESS_TOKEN:}") private String metaToken = "";
+    @Value("${META_TEST_RECIPIENT:}") private String metaRecipient = "";
+
     public Delivery send(String phone, String slot) {
         String number = "91" + phone;
+        // A partial test configuration must never fall back to paid channels.
+        if (!metaId.isBlank() || !metaToken.isBlank() || !metaRecipient.isBlank()) {
+            return new Delivery("unavailable", sendTest(number, slot));
+        }
         String sms = "unavailable", whatsapp = "unavailable";
         if (!key.isBlank() && !smsSender.isBlank()) {
             sms = submit("transactionalSMS/send", Map.of("sender", smsSender.strip(),
@@ -38,6 +46,39 @@ public class BookingMessages {
             }
         }
         return new Delivery(sms, whatsapp);
+    }
+
+    private String sendTest(String number, String slot) {
+        String allowed = metaRecipient.strip().replaceFirst("^\\+?91(?=[6-9][0-9]{9}$)", "");
+        if (!allowed.matches("[6-9][0-9]{9}") || !number.equals("91" + allowed)
+                || !metaId.strip().matches("[0-9]{5,24}") || metaToken.isBlank()) {
+            return "unavailable";
+        }
+        // Only free-form replies within the tester's WhatsApp service window.
+        var payload = Map.<String,Object>of("messaging_product", "whatsapp", "to", number,
+                "type", "text", "text", Map.of("body",
+                        "Hello! Your AruClinic test appointment is confirmed for " + slot + ". Thank you."));
+        try {
+            var request = HttpRequest.newBuilder(URI.create(
+                    "https://graph.facebook.com/v23.0/" + metaId.strip() + "/messages"))
+                    .header("Authorization", "Bearer " + metaToken.strip())
+                    .header("Content-Type", "application/json")
+                    .timeout(Duration.ofSeconds(5))
+                    .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload))).build();
+            var response = postMeta(request);
+            if (response.statusCode() == 200 && !json.readTree(response.body())
+                    .path("messages").path(0).path("id").asText("").isBlank()) return "accepted";
+            System.err.println("WhatsApp test request not accepted: HTTP " + response.statusCode());
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        } catch (Exception ignored) {
+            System.err.println("WhatsApp test request unavailable");
+        }
+        return "failed";
+    }
+
+    HttpResponse<String> postMeta(HttpRequest request) throws Exception {
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     String submit(String endpoint, Map<String, Object> payload) {
