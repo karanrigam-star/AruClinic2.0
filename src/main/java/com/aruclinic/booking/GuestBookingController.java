@@ -17,10 +17,10 @@ public class GuestBookingController {
     private static final DateTimeFormatter FORMAT =
             DateTimeFormatter.ofPattern("EEE, d MMM uuuu 'at' h:mm a 'IST'", Locale.ENGLISH);
 
-    @GetMapping("/next-slot")
+    @GetMapping("/availability")
     public ResponseEntity<?> preview() {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(Map.of("slot", FORMAT.format(schedule.preview())));
+                .body(schedule.availability());
     }
 
     @PostMapping("/appointments")
@@ -29,7 +29,7 @@ public class GuestBookingController {
         String slot = FORMAT.format(schedule.reserve(form));
         var delivery = messages.send(form.phone(), slot);
         return ResponseEntity.status(201).cacheControl(CacheControl.noStore())
-                .body(Map.of("slot", slot, "sms", delivery.sms(), "whatsapp", delivery.whatsapp()));
+                .body(Map.of("slot", slot, "paymentPreference", form.paymentPreference(), "appointmentFee", form.fee(), "sms", delivery.sms(), "whatsapp", delivery.whatsapp()));
     }
 
     @ExceptionHandler(ClinicSchedule.BookingConflict.class)
@@ -40,7 +40,7 @@ public class GuestBookingController {
     @ExceptionHandler({org.springframework.web.bind.MethodArgumentNotValidException.class,
             org.springframework.http.converter.HttpMessageNotReadableException.class})
     ResponseEntity<?> badForm() {
-        return ResponseEntity.badRequest().body(Map.of("message", "Check your name, age, mobile number and address."));
+        return ResponseEntity.badRequest().body(Map.of("message", "Check the selected slot, personal details and fee option."));
     }
 
     @ExceptionHandler(Exception.class)

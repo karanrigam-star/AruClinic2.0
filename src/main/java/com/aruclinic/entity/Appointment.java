@@ -42,6 +42,13 @@ public class Appointment {
     @Column(length = 500)
     private String reason;
 
+    // Requested price option only. A preference is never evidence of payment.
+    @Column(name = "payment_preference", length = 16)
+    private String paymentPreference;
+
+    @Column(name = "appointment_fee")
+    private Integer appointmentFee;
+
     @Column(name = "appointment_date_time")
     private LocalDateTime appointmentDateTime;
 

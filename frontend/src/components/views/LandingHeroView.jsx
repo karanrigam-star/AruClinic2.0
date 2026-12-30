@@ -43,7 +43,7 @@ export default function LandingHeroView({ onOpenAuth, onSelectTab }) {
           </h1>
 
           <p className="gsap-fade text-slate-300 text-sm sm:text-base leading-relaxed">
-            Book the next available appointment without signing in. We’re open Monday to Saturday.
+            Choose a day and time without signing in. We’re open Monday to Saturday.
           </p>
 
           <div className="gsap-fade flex flex-col sm:flex-row gap-3 pt-2">

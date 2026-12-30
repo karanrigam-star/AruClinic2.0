@@ -1,3 +1,4 @@
+import {clinicTimes, clinicNow, clinicDays, clockLabel} from '../common/clinicTime';
 import React, { useState, useEffect } from 'react';
 import { Calendar, Clock, FileText, CreditCard, User, HeartPulse, Plus, CheckCircle2, ShieldCheck, Download, AlertCircle, PhoneCall, Sparkles, Activity, MapPin, Phone, Mail, ArrowRight, RefreshCw, X } from 'lucide-react';
 import api from '../../services/api';
@@ -25,7 +26,7 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
   const [selectedRx, setSelectedRx] = useState(null);
 
   // Appointment Booking Form State & Date Safeguards
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = clinicNow().slice(0,10);
   const [selectedDoctorId, setSelectedDoctorId] = useState('');
   const [appointmentDate, setAppointmentDate] = useState(todayStr);
   const [appointmentTime, setAppointmentTime] = useState('10:00:00');
@@ -47,15 +48,7 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
   const [rescheduleErrorMsg, setRescheduleErrorMsg] = useState('');
 
   // Clinic Consultation Time Slots
-  const ALL_TIME_SLOTS = [
-    { label: '09:00 AM (Morning Slot)', value: '09:00:00' },
-    { label: '10:00 AM (Morning Slot)', value: '10:00:00' },
-    { label: '11:30 AM (Morning Slot)', value: '11:30:00' },
-    { label: '02:00 PM (Afternoon Slot)', value: '14:00:00' },
-    { label: '03:30 PM (Afternoon Slot)', value: '15:30:00' },
-    { label: '05:00 PM (Evening Slot)', value: '17:00:00' },
-    { label: '06:30 PM (Evening Slot)', value: '18:30:00' },
-  ];
+  const ALL_TIME_SLOTS = clinicTimes;
 
   const [allDoctorAppointments, setAllDoctorAppointments] = useState([]);
 
@@ -69,11 +62,11 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
 
   // Dynamic filter for available time slots (hides past slots & detects same/diff doctor schedule conflicts)
   const getValidTimeSlots = () => {
-    if (appointmentDate < todayStr) return [];
+    if (appointmentDate < todayStr || !clinicDays(appointmentDate)) return [];
     
-    const now = new Date();
-    const currentHour = now.getHours();
-    const currentMin = now.getMinutes();
+    const now = clinicNow();
+    const currentHour = Number(now.slice(11,13));
+    const currentMin = Number(now.slice(14,16));
 
     const selectedDoc = doctors.find((d) => String(d.id) === String(selectedDoctorId));
     const docFirstName = selectedDoc?.user?.firstName || 'Doctor';
@@ -142,14 +135,18 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
   };
 
   const validTimeSlots = getValidTimeSlots();
+  useEffect(() => {
+    if (!validTimeSlots.some(s => s.value === appointmentTime))
+      setAppointmentTime(validTimeSlots[0]?.value || '');
+  }, [appointmentDate, validTimeSlots[0]?.value]);
 
   // Dynamic filter for reschedule time slots
   const getRescheduleTimeSlots = () => {
-    if (rescheduleDate < todayStr) return [];
+    if (rescheduleDate < todayStr || !clinicDays(rescheduleDate)) return [];
     
-    const now = new Date();
-    const currentHour = now.getHours();
-    const currentMin = now.getMinutes();
+    const now = clinicNow();
+    const currentHour = Number(now.slice(11,13));
+    const currentMin = Number(now.slice(14,16));
 
     const docId = reschedulingAppt?.doctor?.id;
     const docFirstName = reschedulingAppt?.doctor?.user?.firstName || 'Doctor';
@@ -305,9 +302,9 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
     }
 
     if (appointmentDate === todayStr) {
-      const now = new Date();
+      const now = clinicNow();
       const [h, m] = (appointmentTime || '10:00:00').split(':').map(Number);
-      if (h < now.getHours() || (h === now.getHours() && m <= now.getMinutes())) {
+      if (h < Number(now.slice(11,13)) || (h === Number(now.slice(11,13)) && m <= Number(now.slice(14,16)))) {
         setBookingMsg('⚠ Selected consultation time slot has already passed today. Please select a future time slot.');
         return;
       }
@@ -322,6 +319,10 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
     const selectedDoc = doctors.find((d) => String(d.id) === String(selectedDoctorId));
     const docFirstName = selectedDoc?.user ? `Dr. ${selectedDoc.user.firstName} ${selectedDoc.user.lastName}` : 'this doctor';
 
+    if (!selSlot) {
+      setBookingMsg('Choose an available time, Monday to Saturday.');
+      return;
+    }
     if (selSlot?.isPatientConflictSame) {
       setBookingMsg(`⚠ You already have a scheduled appointment with ${docFirstName} for this time slot (${appointmentTime.slice(0, 5)}). Please choose a different date or time slot.`);
       return;
@@ -406,9 +407,9 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
     }
 
     if (rescheduleDate === todayStr) {
-      const now = new Date();
+      const now = clinicNow();
       const [h, m] = (rescheduleTime || '10:00:00').split(':').map(Number);
-      if (h < now.getHours() || (h === now.getHours() && m <= now.getMinutes())) {
+      if (h < Number(now.slice(11,13)) || (h === Number(now.slice(11,13)) && m <= Number(now.slice(14,16)))) {
         setRescheduleErrorMsg('⚠ Selected consultation time slot has already passed today.');
         return;
       }
@@ -647,7 +648,7 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
 
                     <div className="space-y-1 pt-2 border-t border-slate-800/80 text-xs">
                       <p className="flex items-center gap-1.5 text-slate-300 font-semibold"><Calendar className="w-3.5 h-3.5 text-brand-400" /> {appt.appointmentDate}</p>
-                      <p className="flex items-center gap-1.5 text-slate-300 font-semibold"><Clock className="w-3.5 h-3.5 text-brand-400" /> {appt.appointmentTime}</p>
+                      <p className="flex items-center gap-1.5 text-slate-300 font-semibold"><Clock className="w-3.5 h-3.5 text-brand-400" /> {clockLabel(appt.appointmentTime)} IST</p>
                       {appt.reason && <p className="text-slate-400 italic pt-1">"{appt.reason}"</p>}
                     </div>
                   </div>
@@ -833,7 +834,7 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
                     </div>
                   ) : (
                     <div className="p-3.5 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-bold">
-                      ⚠ All consultation time slots for today have passed. Please select tomorrow or a future date.
+                      ⚠ No times available. Choose another day, Monday to Saturday.
                     </div>
                   )}
                 </div>
@@ -1110,7 +1111,7 @@ export default function PatientPortal({ onOpenPaymentModal, onOpenPrescriptionMo
                   />
                 ) : (
                   <div className="p-3.5 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-bold">
-                    ⚠ All consultation time slots for today have passed. Please select tomorrow or a future date.
+                    ⚠ No times available. Choose another day, Monday to Saturday.
                   </div>
                 )}
               </div>

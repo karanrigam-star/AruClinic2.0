@@ -62,6 +62,7 @@ public class AppointmentServiceImpl implements AppointmentService {
                 .orElseThrow(() -> new RuntimeException("Doctor not found"));
 
         LocalTime time = LocalTime.parse(timeStr);
+        com.aruclinic.booking.ClinicSchedule.validateVisitTime(date, time);
         schedule.checkSlot(date, time, doctorId, null);
         LocalDateTime dateTime = LocalDateTime.of(date, time);
 
@@ -191,6 +192,7 @@ public class AppointmentServiceImpl implements AppointmentService {
                 .orElseThrow(() -> new RuntimeException("Appointment not found"));
         
         LocalTime time = LocalTime.parse(timeStr);
+        com.aruclinic.booking.ClinicSchedule.validateVisitTime(date, time);
         Long docId = appointment.getDoctor() == null ? null : appointment.getDoctor().getId();
         schedule.checkSlot(date, time, docId, id);
         boolean overlap = appointmentRepository.findByPatientId(appointment.getPatient().getId()).stream()

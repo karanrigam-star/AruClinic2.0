@@ -12,8 +12,11 @@ import java.util.*;
 @RequiredArgsConstructor
 public class ClinicSchedule {
     static final ZoneId IST = ZoneId.of("Asia/Kolkata");
-    static final List<LocalTime> TIMES = List.of(LocalTime.of(9,30), LocalTime.of(11,0),
-            LocalTime.of(12,30), LocalTime.of(15,30), LocalTime.of(17,30));
+    static final List<LocalTime> TIMES = java.util.stream.IntStream.rangeClosed(19, 38)
+            .filter(i -> i <= 25 || i >= 30)
+            .mapToObj(i -> LocalTime.of(i / 2, i % 2 * 30)).toList();
+    public record Day(String date, boolean closed, List<String> times) {}
+    private static final int DAYS = 5;
     private final AppointmentRepository visits;
     private final PatientRepository patients;
     private final DoctorRepository doctors;
@@ -34,38 +37,46 @@ public class ClinicSchedule {
         if (busy) throw new IllegalArgumentException("This slot is already booked.");
     }
 
-    static LocalDateTime next(LocalDateTime now, List<Appointment> records) {
+    static List<Day> openings(LocalDateTime now, List<Appointment> records) {
         Set<LocalDateTime> taken = new HashSet<>();
         for (Appointment a : records) {
             if (a.getStatus() != AppointmentStatus.CANCELLED)
                 taken.add(a.getAppointmentDate().atTime(a.getAppointmentTime()));
         }
-        for (int i = 0; i < 90; i++) {
-            LocalDate day = now.toLocalDate().plusDays(i);
-            if (day.getDayOfWeek() == DayOfWeek.SUNDAY) continue;
-            for (LocalTime t : TIMES) {
-                LocalDateTime slot = day.atTime(t);
-                if (slot.isAfter(now) && !taken.contains(slot)) return slot;
-            }
+        List<Day> result = new ArrayList<>();
+        for (int i = 0; i < DAYS; i++) {
+            LocalDate date = now.toLocalDate().plusDays(i);
+            boolean closed = date.getDayOfWeek() == DayOfWeek.SUNDAY;
+            List<String> times = closed ? List.of() : TIMES.stream()
+                    .filter(t -> date.atTime(t).isAfter(now) && !taken.contains(date.atTime(t)))
+                    .map(LocalTime::toString).toList();
+            result.add(new Day(date.toString(), closed, times));
         }
-        throw new BookingConflict("No openings in the next 90 days. Please contact the clinic.");
-    }
-
-    private List<Appointment> calendar(LocalDate day) {
-        return visits.findByAppointmentDateBetween(day, day.plusDays(89));
+        return result;
     }
 
     @Transactional(readOnly = true)
-    public LocalDateTime preview() {
+    public List<Day> availability() {
         LocalDateTime now = LocalDateTime.now(IST);
-        return next(now, calendar(now.toLocalDate()));
+        return openings(now, visits.findByAppointmentDateBetween(now.toLocalDate(),
+                now.toLocalDate().plusDays(DAYS - 1)));
+    }
+
+    public static void validateVisitTime(LocalDate day, LocalTime time) {
+        if (!TIMES.contains(time) || day.getDayOfWeek() == DayOfWeek.SUNDAY
+                || !day.atTime(time).isAfter(LocalDateTime.now(IST))) {
+            throw new IllegalArgumentException("Select a future clinic slot, Monday to Saturday.");
+        }
     }
 
     @Transactional
     public LocalDateTime reserve(GuestRequest form) {
         lock();
         LocalDateTime now = LocalDateTime.now(IST);
-        List<Appointment> records = calendar(now.toLocalDate());
+        List<Appointment> records = visits.findByAppointmentDateBetween(now.toLocalDate(), now.toLocalDate().plusDays(DAYS - 1));
+        boolean open = openings(now, records).stream().anyMatch(day ->
+                day.date().equals(form.date().toString()) && day.times().contains(form.time().toString()));
+        if (!open) throw new BookingConflict("This time is no longer available. Choose another slot.");
         int upcoming = 0;
         for (Appointment a : records) {
             if (a.getStatus() == AppointmentStatus.CANCELLED ||
@@ -78,9 +89,9 @@ public class ClinicSchedule {
                 throw new BookingConflict("Unable to add another visit. Please check with the clinic before booking again.");
             }
         }
-        LocalDateTime slot = next(now, records);
+        LocalDateTime slot = form.date().atTime(form.time());
         Patient patient = Patient.builder().guestFirstName(form.firstName().strip())
-                .guestLastName(form.lastName().strip()).guestPhone(form.phone()).guestAge(form.age())
+                .guestLastName(form.lastName().strip()).guestPhone(form.phone()).guestAge(form.age()).gender(form.gender())
                 .addressLine(form.address().strip()).pincode(form.pincode()).city(form.city())
                 .district(form.district()).state(form.state()).build();
         Appointment visit = new Appointment();
@@ -92,6 +103,8 @@ public class ClinicSchedule {
         visit.setAppointmentTime(slot.toLocalTime());
         visit.setStatus(AppointmentStatus.SCHEDULED);
         visit.setReason("Guest booking");
+        visit.setPaymentPreference(form.paymentPreference());
+        visit.setAppointmentFee(form.fee());
         visits.saveAndFlush(visit);
         return slot;
     }

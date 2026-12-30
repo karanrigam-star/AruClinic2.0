@@ -1,3 +1,4 @@
+import VisitSlot from '../common/VisitSlot';
 import { withGuestContact, withGuestAppointment, GuestContact } from '../common/GuestContact';
 import React, { useState, useEffect } from 'react';
 import { Users, Shield, Activity, Trash2, ShieldAlert, Database, RefreshCw, Calendar, CreditCard, FileText, Settings, BarChart2, KeyRound, Mail, UserCheck, Lock, CheckCircle2, AlertCircle, UserPlus, X, MapPin, Sparkles } from 'lucide-react';
@@ -283,6 +284,15 @@ export default function AdminPortal() {
     { id: 'profile', label: 'Profile & Security' },
   ];
 
+  const orderedVisits = [...appointments].sort((a,b) =>
+    (a.appointmentDate + a.appointmentTime).localeCompare(b.appointmentDate + b.appointmentTime));
+  const visitsByPatient = new Map();
+  for (const visit of orderedVisits) {
+    const id = visit.patient?.id;
+    if (!visitsByPatient.has(id)) visitsByPatient.set(id, []);
+    visitsByPatient.get(id).push(visit);
+  }
+
   return (
     <div className="w-full space-y-4 sm:space-y-6 pb-8 max-w-[1680px] mx-auto px-2 sm:px-4">
       {/* Admin Command Center Header - Perfectly Contained Inside Card */}
@@ -527,8 +537,9 @@ export default function AdminPortal() {
             {patients.map((p) => (
               <div key={p.id} className="p-4 rounded-3xl glass-card space-y-1 text-xs border border-slate-800">
                 <p className="font-bold text-white text-sm">{p.user?.firstName} {p.user?.lastName}</p>
-                <p className="text-slate-300">{p.guestAge != null ? 'Guest · Age ' + p.guestAge : 'Email: ' + p.user?.email}</p>
+                <p className="text-slate-300">{p.guestAge != null ? 'Guest · Age ' + p.guestAge + (p.gender ? ' · ' + p.gender : '') : 'Email: ' + p.user?.email}</p>
                 <p className="text-slate-400">Mobile: {p.user?.mobileNumber}</p>
+                {(visitsByPatient.get(p.id) || []).map(v => <VisitSlot key={v.id} visit={v} />)}
                 <p className="text-brand-300">Blood Group: {p.bloodGroup || 'Not recorded'}</p>
                 {(p.city || p.district || p.state) && (
                   <p className="text-teal-300 font-mono text-[11px]">📍 {p.city || p.district}, {p.district}, {p.state} ({p.pincode})</p>
@@ -544,18 +555,16 @@ export default function AdminPortal() {
         <div className="space-y-4 w-full">
           <h2 className="text-base font-bold text-white">Master Appointments Ledger ({appointments.length})</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 w-full">
-            {appointments.map((a) => (
+            {orderedVisits.map((a) => (
               <div key={a.id} className="p-4 rounded-3xl glass-card text-xs space-y-2 border border-slate-800">
                 <div className="flex justify-between items-center">
                   <span className="font-bold text-white">Appt #{a.id}</span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-brand-500/20 text-brand-300 text-[10px] font-bold">
-                    {a.status}
-                  </span>
                 </div>
+                <VisitSlot visit={a} />
                 <p className="text-slate-300">Patient: {a.patient?.user?.firstName} {a.patient?.user?.lastName}</p>
                 <GuestContact patient={a.patient} />
                 <p className="text-brand-300">{a.doctor?.user ? 'Dr. ' + a.doctor.user.firstName + ' ' + a.doctor.user.lastName : 'Clinic · Unassigned'}</p>
-                <p className="text-slate-400">Date: {a.appointmentDate} at {a.appointmentTime}</p>
+
                 {a.reason && <p className="text-slate-500 italic">"{a.reason}"</p>}
               </div>
             ))}

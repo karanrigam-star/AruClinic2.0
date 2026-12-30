@@ -16,7 +16,7 @@ export function withGuestAppointment(visit) {
 export function GuestContact({ patient }) {
   if (!patient?.guestPhone) return null;
   return <span className="block text-slate-300 break-words">
-    Age {patient.guestAge} · {patient.guestPhone}<br />
+    Age {patient.guestAge} {patient.gender && " · " + patient.gender} · {patient.guestPhone}<br />
     {[patient.addressLine,patient.city,patient.district,patient.state,patient.pincode].filter(Boolean).join(', ')}
   </span>;
 }
