@@ -15,6 +15,6 @@ public interface PatientRepository extends JpaRepository<Patient, Long> {
     Optional<Patient> findByUser(User user);
     Optional<Patient> findByUserId(Long userId);
 
-    @Query("SELECT p FROM Patient p WHERE LOWER(p.user.firstName) LIKE LOWER(CONCAT('%', :query, '%')) OR LOWER(p.user.lastName) LIKE LOWER(CONCAT('%', :query, '%')) OR LOWER(p.user.email) LIKE LOWER(CONCAT('%', :query, '%')) OR p.user.mobileNumber LIKE CONCAT('%', :query, '%')")
+    @Query("SELECT p FROM Patient p LEFT JOIN p.user u WHERE LOWER(p.guestFirstName) LIKE LOWER(CONCAT('%', :query, '%')) OR LOWER(p.guestLastName) LIKE LOWER(CONCAT('%', :query, '%')) OR p.guestPhone LIKE CONCAT('%', :query, '%') OR LOWER(u.firstName) LIKE LOWER(CONCAT('%', :query, '%')) OR LOWER(u.lastName) LIKE LOWER(CONCAT('%', :query, '%')) OR LOWER(u.email) LIKE LOWER(CONCAT('%', :query, '%')) OR u.mobileNumber LIKE CONCAT('%', :query, '%')")
     List<Patient> searchPatients(@Param("query") String query);
 }

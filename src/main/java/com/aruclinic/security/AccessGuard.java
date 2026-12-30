@@ -48,14 +48,14 @@ public class AccessGuard {
     public boolean canReadUser(Long userId, Authentication auth) {
         return isAdminOrReceptionist(auth) || (
                 userId != null && (patients.findByUserId(userId)
-                        .map(p -> sameUser(auth, p.getUser().getEmail())).orElse(false) ||
+                        .map(p -> p.getUser() != null && sameUser(auth, p.getUser().getEmail())).orElse(false) ||
                 doctors.findByUserId(userId)
                         .map(d -> sameUser(auth, d.getUser().getEmail())).orElse(false)));
     }
 
     public boolean canReadPatient(Long patientId, Authentication auth) {
         return isStaff(auth) || (patientId != null && patients.findById(patientId)
-                .map(p -> sameUser(auth, p.getUser().getEmail())).orElse(false));
+                .map(p -> p.getUser() != null && sameUser(auth, p.getUser().getEmail())).orElse(false));
     }
 
     public boolean canReadDoctor(Long doctorId, Authentication auth) {
@@ -67,7 +67,7 @@ public class AccessGuard {
         return id != null && appointments.findById(id).map(a ->
                 isAdminOrReceptionist(auth) ||
                 (a.getDoctor() != null && sameUser(auth, a.getDoctor().getUser().getEmail())) ||
-                (a.getPatient() != null && sameUser(auth, a.getPatient().getUser().getEmail()))
+                (a.getPatient() != null && a.getPatient().getUser() != null && sameUser(auth, a.getPatient().getUser().getEmail()))
         ).orElse(false);
     }
 
@@ -75,14 +75,14 @@ public class AccessGuard {
         return id != null && bills.findById(id).map(b ->
                 isAdminOrReceptionist(auth) ||
                 (b.getDoctor() != null && sameUser(auth, b.getDoctor().getUser().getEmail())) ||
-                (b.getPatient() != null && sameUser(auth, b.getPatient().getUser().getEmail()))
+                (b.getPatient() != null && b.getPatient().getUser() != null && sameUser(auth, b.getPatient().getUser().getEmail()))
         ).orElse(false);
     }
 
     public boolean canReadPrescription(Long id, Authentication auth) {
         return id != null && prescriptions.findById(id).map(p ->
                 isClinicalStaff(auth) ||
-                (p.getPatient() != null && sameUser(auth, p.getPatient().getUser().getEmail()))
+                (p.getPatient() != null && p.getPatient().getUser() != null && sameUser(auth, p.getPatient().getUser().getEmail()))
         ).orElse(false);
     }
 

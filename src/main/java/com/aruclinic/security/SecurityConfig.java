@@ -51,13 +51,13 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers(HttpMethod.POST,
-                    "/api/auth/login/step1", "/api/auth/login/step2",
+                    "/api/guest/appointments", "/api/auth/login/step1", "/api/auth/login/step2",
                     "/api/auth/register", "/api/auth/otp/send", "/api/auth/otp/verify",
                     "/api/auth/forgot-password", "/api/auth/reset-password"
                 ).permitAll()
                 .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/favicon.ico", "/robots.txt").permitAll()
                 .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/location/pincode/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/guest/next-slot", "/api/location/pincode/**").permitAll()
                 .requestMatchers("/api/dev/**", "/h2-console/**", "/v3/api-docs/**",
                     "/swagger-ui/**", "/swagger-ui.html", "/api/auth/login").denyAll()
                 .requestMatchers("/actuator/**").denyAll()

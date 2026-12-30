@@ -25,6 +25,16 @@ public class Patient {
     @JoinColumn(name = "user_id", unique = true)
     private User user;
 
+    // Guests have contact details, never credentials or a linked login.
+    @Column(name = "guest_first_name", length = 100)
+    private String guestFirstName;
+    @Column(name = "guest_last_name", length = 100)
+    private String guestLastName;
+    @Column(name = "guest_phone", length = 10)
+    private String guestPhone;
+    @Column(name = "guest_age")
+    private Integer guestAge;
+
     @Column(name = "date_of_birth")
     private LocalDate dateOfBirth;
 

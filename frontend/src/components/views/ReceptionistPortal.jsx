@@ -1,3 +1,4 @@
+import { withGuestContact, withGuestAppointment, GuestContact } from '../common/GuestContact';
 import React, { useState, useEffect } from 'react';
 import { CreditCard, UserPlus, CheckCircle, Search, FileText, Calendar, DollarSign, Activity, User, Phone, ShieldCheck, Plus, Sparkles, Stethoscope, Clock, AlertCircle, CheckCircle2, UserCheck, ArrowRight, RefreshCw, ChevronRight, MapPin, X, Lock, Eye, EyeOff, Mail } from 'lucide-react';
 import api from '../../services/api';
@@ -211,7 +212,7 @@ export default function ReceptionistPortal() {
         setIsSearchingDb(true);
         try {
           const res = await api.get(`/patients/search?query=${encodeURIComponent(patientSearchQuery.trim())}`);
-          setPatients(res.data);
+          setPatients(res.data.map(withGuestContact));
           if (res.data && res.data.length > 0 && !apptSelectedPatientId) {
             setApptSelectedPatientId(res.data[0].id);
           }
@@ -231,7 +232,7 @@ export default function ReceptionistPortal() {
   const fetchData = async () => {
     try {
       const pRes = await api.get('/patients');
-      setPatients(pRes.data);
+      setPatients(pRes.data.map(withGuestContact));
 
       const dRes = await api.get('/doctors');
       setDoctors(dRes.data);
@@ -240,7 +241,7 @@ export default function ReceptionistPortal() {
       }
 
       const aRes = await api.get('/appointments');
-      setAppointments(aRes.data);
+      setAppointments(aRes.data.map(withGuestAppointment));
 
       const bRes = await api.get('/billing');
       setBills(bRes.data);
@@ -317,7 +318,7 @@ export default function ReceptionistPortal() {
       // Refetch live patient list from DB
       const updatedPtsRes = await api.get('/patients');
       const updatedPts = updatedPtsRes.data;
-      setPatients(updatedPts);
+      setPatients(updatedPts.map(withGuestContact));
 
       // Find the newly registered patient by email & auto-select
       const newlyCreated = updatedPts.find(
@@ -1506,7 +1507,7 @@ export default function ReceptionistPortal() {
             {appointments.map((a) => (
               <div key={a.id} className="p-4 rounded-2xl glass-card flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border border-slate-800/80">
                 <span className="font-bold text-slate-200">
-                  Patient <strong className="text-white">{a.patient?.user?.firstName} {a.patient?.user?.lastName}</strong> checked in for Dr. {a.doctor?.user?.firstName} {a.doctor?.user?.lastName}
+                  Patient <strong className="text-white">{a.patient?.user?.firstName} {a.patient?.user?.lastName}</strong> · {a.doctor?.user ? 'Dr. ' + a.doctor.user.firstName + ' ' + a.doctor.user.lastName : 'Clinic · Unassigned'}<GuestContact patient={a.patient} />
                 </span>
                 <span className="text-xs text-teal-300 font-mono font-bold bg-teal-500/10 px-2.5 py-1 rounded-xl border border-teal-500/20">
                   {a.appointmentDate} • {a.appointmentTime}

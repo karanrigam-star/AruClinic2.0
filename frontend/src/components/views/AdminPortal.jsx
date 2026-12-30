@@ -1,3 +1,4 @@
+import { withGuestContact, withGuestAppointment, GuestContact } from '../common/GuestContact';
 import React, { useState, useEffect } from 'react';
 import { Users, Shield, Activity, Trash2, ShieldAlert, Database, RefreshCw, Calendar, CreditCard, FileText, Settings, BarChart2, KeyRound, Mail, UserCheck, Lock, CheckCircle2, AlertCircle, UserPlus, X, MapPin, Sparkles } from 'lucide-react';
 import api from '../../services/api';
@@ -95,10 +96,10 @@ export default function AdminPortal() {
       setDoctors(dRes.data);
 
       const pRes = await api.get('/patients');
-      setPatients(pRes.data);
+      setPatients(pRes.data.map(withGuestContact));
 
       const apptRes = await api.get('/appointments');
-      setAppointments(apptRes.data);
+      setAppointments(apptRes.data.map(withGuestAppointment));
 
       const billRes = await api.get('/billing');
       setBills(billRes.data);
@@ -526,9 +527,9 @@ export default function AdminPortal() {
             {patients.map((p) => (
               <div key={p.id} className="p-4 rounded-3xl glass-card space-y-1 text-xs border border-slate-800">
                 <p className="font-bold text-white text-sm">{p.user?.firstName} {p.user?.lastName}</p>
-                <p className="text-slate-300">Email: {p.user?.email}</p>
+                <p className="text-slate-300">{p.guestAge != null ? 'Guest · Age ' + p.guestAge : 'Email: ' + p.user?.email}</p>
                 <p className="text-slate-400">Mobile: {p.user?.mobileNumber}</p>
-                <p className="text-brand-300">Blood Group: {p.bloodGroup || 'O+'}</p>
+                <p className="text-brand-300">Blood Group: {p.bloodGroup || 'Not recorded'}</p>
                 {(p.city || p.district || p.state) && (
                   <p className="text-teal-300 font-mono text-[11px]">📍 {p.city || p.district}, {p.district}, {p.state} ({p.pincode})</p>
                 )}
@@ -552,7 +553,8 @@ export default function AdminPortal() {
                   </span>
                 </div>
                 <p className="text-slate-300">Patient: {a.patient?.user?.firstName} {a.patient?.user?.lastName}</p>
-                <p className="text-brand-300">Doctor: Dr. {a.doctor?.user?.firstName} {a.doctor?.user?.lastName}</p>
+                <GuestContact patient={a.patient} />
+                <p className="text-brand-300">{a.doctor?.user ? 'Dr. ' + a.doctor.user.firstName + ' ' + a.doctor.user.lastName : 'Clinic · Unassigned'}</p>
                 <p className="text-slate-400">Date: {a.appointmentDate} at {a.appointmentTime}</p>
                 {a.reason && <p className="text-slate-500 italic">"{a.reason}"</p>}
               </div>

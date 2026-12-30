@@ -20,6 +20,9 @@ public class AppointmentServiceImpl implements AppointmentService {
     private AppointmentRepository appointmentRepository;
 
     @Autowired
+    private com.aruclinic.booking.ClinicSchedule schedule;
+
+    @Autowired
     private PatientRepository patientRepository;
 
     @Autowired
@@ -52,12 +55,14 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     @Transactional
     public Appointment createAppointment(Long patientId, Long doctorId, LocalDate date, String timeStr, String reason) {
+        schedule.lock();
         Patient patient = patientRepository.findById(patientId)
                 .orElseThrow(() -> new RuntimeException("Patient not found"));
         Doctor doctor = doctorRepository.findById(doctorId)
                 .orElseThrow(() -> new RuntimeException("Doctor not found"));
 
         LocalTime time = LocalTime.parse(timeStr);
+        schedule.checkSlot(date, time, doctorId, null);
         LocalDateTime dateTime = LocalDateTime.of(date, time);
 
         String ptName = (patient.getUser() != null) ? (patient.getUser().getFirstName() + " " + patient.getUser().getLastName()) : "Patient";
@@ -161,8 +166,13 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     @Transactional
     public Appointment updateStatus(Long id, AppointmentStatus status) {
+        schedule.lock();
         Appointment appointment = appointmentRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Appointment not found"));
+        if (status == AppointmentStatus.SCHEDULED || status == AppointmentStatus.CONFIRMED) {
+            schedule.checkSlot(appointment.getAppointmentDate(), appointment.getAppointmentTime(),
+                    appointment.getDoctor() == null ? null : appointment.getDoctor().getId(), id);
+        }
         appointment.setStatus(status);
         return appointmentRepository.save(appointment);
     }
@@ -176,57 +186,17 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     @Transactional
     public Appointment rescheduleWithReason(Long id, LocalDate date, String timeStr, String reason) {
+        schedule.lock();
         Appointment appointment = appointmentRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Appointment not found"));
         
         LocalTime time = LocalTime.parse(timeStr);
-        Long docId = appointment.getDoctor().getId();
-        Long patientId = appointment.getPatient().getId();
-        List<Appointment> patientAppts = appointmentRepository.findByPatientId(patientId);
-
-        // 1. Check if patient ALREADY has another scheduled appointment with SAME DOCTOR at new slot
-        Optional<Appointment> sameDocConflict = patientAppts.stream()
-                .filter(a -> !a.getId().equals(id) &&
-                        a.getStatus() == AppointmentStatus.SCHEDULED &&
-                        a.getAppointmentDate().equals(date) &&
-                        a.getAppointmentTime().equals(time) &&
-                        a.getDoctor() != null && a.getDoctor().getId().equals(docId))
-                .findFirst();
-
-        if (sameDocConflict.isPresent()) {
-            String docName = appointment.getDoctor().getUser() != null ? "Dr. " + appointment.getDoctor().getUser().getFirstName() + " " + appointment.getDoctor().getUser().getLastName() : "this doctor";
-            throw new RuntimeException("You already have a scheduled appointment with " + docName + " for this time slot (" + timeStr.substring(0, 5) + "). Please choose a different date or time slot.");
-        }
-
-        // 2. Check if patient ALREADY has another scheduled appointment with a DIFFERENT DOCTOR at new slot
-        Optional<Appointment> diffDocConflict = patientAppts.stream()
-                .filter(a -> !a.getId().equals(id) &&
-                        a.getStatus() == AppointmentStatus.SCHEDULED &&
-                        a.getAppointmentDate().equals(date) &&
-                        a.getAppointmentTime().equals(time) &&
-                        (a.getDoctor() == null || !a.getDoctor().getId().equals(docId)))
-                .findFirst();
-
-        if (diffDocConflict.isPresent()) {
-            Doctor otherDoc = diffDocConflict.get().getDoctor();
-            String otherDocName = (otherDoc != null && otherDoc.getUser() != null) ?
-                    ("Dr. " + otherDoc.getUser().getFirstName() + " " + otherDoc.getUser().getLastName()) : "another physician";
-            throw new RuntimeException("You already have an appointment scheduled with " + otherDocName + " at this exact time slot (" + timeStr.substring(0, 5) + "). Please select a different time slot to avoid overlapping visits.");
-        }
-
-        // 3. Check if new date/time slot is already booked for this doctor (excluding this appointment)
-        boolean isBooked = appointmentRepository.findAll().stream().anyMatch(a -> 
-            !a.getId().equals(id) &&
-            a.getDoctor() != null && a.getDoctor().getId().equals(docId) &&
-            a.getAppointmentDate().equals(date) &&
-            a.getAppointmentTime().equals(time) &&
-            a.getStatus() == AppointmentStatus.SCHEDULED
-        );
-
-        if (isBooked) {
-            String docName = appointment.getDoctor().getUser() != null ? "Dr. " + appointment.getDoctor().getUser().getFirstName() + " " + appointment.getDoctor().getUser().getLastName() : "Doctor";
-            throw new RuntimeException(docName + " is not available for this time slot (" + timeStr.substring(0, 5) + "). Already booked.");
-        }
+        Long docId = appointment.getDoctor() == null ? null : appointment.getDoctor().getId();
+        schedule.checkSlot(date, time, docId, id);
+        boolean overlap = appointmentRepository.findByPatientId(appointment.getPatient().getId()).stream()
+                .anyMatch(a -> !a.getId().equals(id) && a.getStatus() != AppointmentStatus.CANCELLED
+                        && a.getAppointmentDate().equals(date) && a.getAppointmentTime().equals(time));
+        if (overlap) throw new IllegalArgumentException("Patient already has a visit at this time.");
 
         appointment.setAppointmentDate(date);
         appointment.setAppointmentTime(time);
@@ -275,6 +245,7 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     @Transactional
     public void cancelAppointmentWithReason(Long id, String reason) {
+        schedule.lock();
         Appointment appointment = appointmentRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Appointment not found"));
         

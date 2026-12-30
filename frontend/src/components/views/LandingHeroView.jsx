@@ -43,7 +43,7 @@ export default function LandingHeroView({ onOpenAuth, onSelectTab }) {
           </h1>
 
           <p className="gsap-fade text-slate-300 text-sm sm:text-base leading-relaxed">
-            Experience 100% precision healthcare. Book appointments, manage electronic prescriptions, track medical history, and access instant billing with real-time anatomical visualization.
+            Book the next available appointment without signing in. We’re open Monday to Saturday.
           </p>
 
           <div className="gsap-fade flex flex-col sm:flex-row gap-3 pt-2">
@@ -52,7 +52,7 @@ export default function LandingHeroView({ onOpenAuth, onSelectTab }) {
               className="flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-brand-500 to-indigo-600 font-bold text-white shadow-xl shadow-brand-500/25 hover:brightness-110 active:scale-95 transition-all"
             >
               <Calendar className="w-5 h-5" />
-              <span>Book Appointment Now</span>
+              <span>Book appointment</span>
               <ArrowRight className="w-4 h-4 ml-1" />
             </button>
 

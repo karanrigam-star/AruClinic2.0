@@ -10,6 +10,7 @@ import java.util.Optional;
 
 @Repository
 public interface DoctorRepository extends JpaRepository<Doctor, Long> {
+    Optional<Doctor> findFirstByUserIsNotNullOrderByIdAsc();
     Optional<Doctor> findByUser(User user);
     Optional<Doctor> findByUserId(Long userId);
     List<Doctor> findByDepartment(String department);

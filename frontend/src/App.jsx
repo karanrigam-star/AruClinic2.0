@@ -4,6 +4,7 @@ import Header from './components/common/Header';
 import BottomNav from './components/common/BottomNav';
 import NotificationModal from './components/common/NotificationModal';
 import LandingHeroView from './components/views/LandingHeroView';
+import GuestBooking from './components/views/GuestBooking';
 import AuthModal from './components/views/AuthModal';
 import PatientPortal from './components/views/PatientPortal';
 import DoctorPortal from './components/views/DoctorPortal';
@@ -61,16 +62,7 @@ function MainContent() {
           {activeTab === 'book' && (
             <div className="w-full">
               {!user ? (
-                <div className="glass-panel p-5 sm:p-8 rounded-3xl text-center space-y-4 max-w-xl mx-auto">
-                  <h2 className="text-xl font-bold">Sign In to Book Appointment</h2>
-                  <p className="text-xs text-slate-400">Please sign in or register to schedule a doctor consultation.</p>
-                  <button
-                    onClick={() => setIsAuthOpen(true)}
-                    className="px-6 py-3 rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 font-bold text-white text-xs"
-                  >
-                    Sign In / Register
-                  </button>
-                </div>
+                <GuestBooking onHome={() => setActiveTab('hero')} />
               ) : (
                 <PatientPortal initialSubTab="book" />
               )}
@@ -87,7 +79,7 @@ function MainContent() {
         onOpenAuth={() => setIsAuthOpen(true)}
       />
 
-      <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
+      <AuthModal onBook={() => { setIsAuthOpen(false); setActiveTab('book'); }} isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
       <NotificationModal isOpen={isNotificationOpen} onClose={() => setIsNotificationOpen(false)} />
     </div>
   );
