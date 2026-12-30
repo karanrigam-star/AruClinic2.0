@@ -10,7 +10,7 @@ WORKDIR /build
 COPY pom.xml .
 COPY src ./src
 COPY --from=frontend /frontend/dist ./src/main/resources/static
-RUN mvn -B -DskipTests package
+RUN mvn -B package
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app

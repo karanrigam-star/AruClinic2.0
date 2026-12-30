@@ -9,5 +9,9 @@ import java.util.Optional;
 
 @Repository
 public interface RoleRepository extends JpaRepository<Role, Long> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select r from Role r where r.name = ?1")
+    Optional<Role> lockByName(RoleName name);
+
     Optional<Role> findByName(RoleName name);
 }

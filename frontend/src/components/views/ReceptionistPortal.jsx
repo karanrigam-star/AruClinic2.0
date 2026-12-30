@@ -1,3 +1,5 @@
+import {clinicTimes, clinicNow, clinicDays, clockLabel} from '../common/clinicTime';
+import { withGuestContact, withGuestAppointment, GuestContact } from '../common/GuestContact';
 import React, { useState, useEffect } from 'react';
 import { CreditCard, UserPlus, CheckCircle, Search, FileText, Calendar, DollarSign, Activity, User, Phone, ShieldCheck, Plus, Sparkles, Stethoscope, Clock, AlertCircle, CheckCircle2, UserCheck, ArrowRight, RefreshCw, ChevronRight, MapPin, X, Lock, Eye, EyeOff, Mail } from 'lucide-react';
 import api from '../../services/api';
@@ -34,7 +36,7 @@ export default function ReceptionistPortal() {
   const [isRegInlineLoading, setIsRegInlineLoading] = useState(false);
 
   // Schedule & Reason
-  const [apptDate, setApptDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [apptDate, setApptDate] = useState(() => clinicNow().slice(0,10));
   const [apptTime, setApptTime] = useState('10:00:00');
   const [apptReason, setApptReason] = useState('General Consultation & Checkup');
 
@@ -44,24 +46,16 @@ export default function ReceptionistPortal() {
   const [isBookingLoading, setIsBookingLoading] = useState(false);
 
   // Clinic Consultation Time Slots & Today Date String
-  const todayStr = new Date().toISOString().split('T')[0];
-  const ALL_TIME_SLOTS = [
-    { label: '09:00 AM (Morning Slot)', value: '09:00:00' },
-    { label: '10:00 AM (Morning Slot)', value: '10:00:00' },
-    { label: '11:30 AM (Morning Slot)', value: '11:30:00' },
-    { label: '02:00 PM (Afternoon Slot)', value: '14:00:00' },
-    { label: '03:30 PM (Afternoon Slot)', value: '15:30:00' },
-    { label: '05:00 PM (Evening Slot)', value: '17:00:00' },
-    { label: '06:30 PM (Evening Slot)', value: '18:30:00' },
-  ];
+  const todayStr = clinicNow().slice(0,10);
+  const ALL_TIME_SLOTS = clinicTimes;
 
   // Filter time slots for receptionist booking (hides past time slots completely when date is Today)
   const getValidRecepTimeSlots = () => {
-    if (apptDate < todayStr) return [];
+    if (apptDate < todayStr || !clinicDays(apptDate)) return [];
     
-    const now = new Date();
-    const currentHour = now.getHours();
-    const currentMin = now.getMinutes();
+    const now = clinicNow();
+    const currentHour = Number(now.slice(11,13));
+    const currentMin = Number(now.slice(14,16));
 
     const selectedDoc = doctors.find((d) => String(d.id) === String(apptSelectedDoctorId));
     const docFirstName = selectedDoc?.user?.firstName || 'Doctor';
@@ -78,10 +72,9 @@ export default function ReceptionistPortal() {
       })
       .map((slot) => {
         const isBooked = appointments.some((a) => 
-          String(a.doctor?.id || a.doctorId) === String(apptSelectedDoctorId) &&
           a.appointmentDate === apptDate &&
           String(a.appointmentTime).slice(0, 5) === slot.value.slice(0, 5) &&
-          a.status === 'SCHEDULED'
+          a.status !== 'CANCELLED'
         );
 
         let label = slot.label;
@@ -98,7 +91,11 @@ export default function ReceptionistPortal() {
       });
   };
 
-  const validRecepTimeSlots = getValidRecepTimeSlots();
+  const validRecepTimeSlots = getValidRecepTimeSlots().filter(s => !s.isBooked);
+  useEffect(() => {
+    if (!validRecepTimeSlots.some(s => s.value === apptTime))
+      setApptTime(validRecepTimeSlots[0]?.value || '');
+  }, [apptDate, validRecepTimeSlots.map(s=>s.value).join(',')]);
 
   // ================= WALK-IN & BILLING FORM STATE =================
   const [firstName, setFirstName] = useState('');
@@ -211,7 +208,7 @@ export default function ReceptionistPortal() {
         setIsSearchingDb(true);
         try {
           const res = await api.get(`/patients/search?query=${encodeURIComponent(patientSearchQuery.trim())}`);
-          setPatients(res.data);
+          setPatients(res.data.map(withGuestContact));
           if (res.data && res.data.length > 0 && !apptSelectedPatientId) {
             setApptSelectedPatientId(res.data[0].id);
           }
@@ -231,7 +228,7 @@ export default function ReceptionistPortal() {
   const fetchData = async () => {
     try {
       const pRes = await api.get('/patients');
-      setPatients(pRes.data);
+      setPatients(pRes.data.map(withGuestContact));
 
       const dRes = await api.get('/doctors');
       setDoctors(dRes.data);
@@ -240,7 +237,7 @@ export default function ReceptionistPortal() {
       }
 
       const aRes = await api.get('/appointments');
-      setAppointments(aRes.data);
+      setAppointments(aRes.data.map(withGuestAppointment));
 
       const bRes = await api.get('/billing');
       setBills(bRes.data);
@@ -317,7 +314,7 @@ export default function ReceptionistPortal() {
       // Refetch live patient list from DB
       const updatedPtsRes = await api.get('/patients');
       const updatedPts = updatedPtsRes.data;
-      setPatients(updatedPts);
+      setPatients(updatedPts.map(withGuestContact));
 
       // Find the newly registered patient by email & auto-select
       const newlyCreated = updatedPts.find(
@@ -359,6 +356,10 @@ export default function ReceptionistPortal() {
     setBookingSuccessMsg('');
     setBookingErrorMsg('');
 
+    if (!validRecepTimeSlots.some(s => s.value === apptTime)) {
+      setBookingErrorMsg('Choose an available time, Monday to Saturday.');
+      return;
+    }
     if (!apptSelectedPatientId) {
       setBookingErrorMsg('Please select a registered patient or register a new patient first.');
       return;
@@ -886,7 +887,7 @@ export default function ReceptionistPortal() {
                       />
                     ) : (
                       <div className="p-3 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-bold">
-                        ⚠ All consultation time slots for today have passed. Please select tomorrow or a future date.
+                        ⚠ No times available. Choose another day, Monday to Saturday.
                       </div>
                     )}
                   </div>
@@ -1506,10 +1507,10 @@ export default function ReceptionistPortal() {
             {appointments.map((a) => (
               <div key={a.id} className="p-4 rounded-2xl glass-card flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border border-slate-800/80">
                 <span className="font-bold text-slate-200">
-                  Patient <strong className="text-white">{a.patient?.user?.firstName} {a.patient?.user?.lastName}</strong> checked in for Dr. {a.doctor?.user?.firstName} {a.doctor?.user?.lastName}
+                  Patient <strong className="text-white">{a.patient?.user?.firstName} {a.patient?.user?.lastName}</strong> · {a.doctor?.user ? 'Dr. ' + a.doctor.user.firstName + ' ' + a.doctor.user.lastName : 'Clinic · Unassigned'}<GuestContact patient={a.patient} />
                 </span>
                 <span className="text-xs text-teal-300 font-mono font-bold bg-teal-500/10 px-2.5 py-1 rounded-xl border border-teal-500/20">
-                  {a.appointmentDate} • {a.appointmentTime}
+                  {a.appointmentDate} • {clockLabel(a.appointmentTime)} IST
                 </span>
               </div>
             ))}

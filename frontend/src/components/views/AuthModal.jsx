@@ -5,7 +5,7 @@ import api from '../../services/api';
 import LiquidDatePicker from '../common/LiquidDatePicker';
 import LiquidSelect from '../common/LiquidSelect';
 
-export default function AuthModal({ isOpen, onClose }) {
+export default function AuthModal({ isOpen, onClose, onBook }) {
   const { loginStep1, loginStep2, register } = useAuth();
 
   const [mode, setMode] = useState('login'); // 'login' | 'login-otp' | 'register' | 'otp' | 'forgot' | 'reset'
@@ -329,10 +329,10 @@ export default function AuthModal({ isOpen, onClose }) {
               Don't have a patient account?{' '}
               <button
                 type="button"
-                onClick={() => { setError(''); setMode('register'); }}
+                onClick={onBook}
                 className="text-brand-300 font-bold hover:underline"
               >
-                Register Now
+                Book without signing in
               </button>
             </div>
           </form>

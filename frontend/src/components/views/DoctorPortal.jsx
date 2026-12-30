@@ -1,3 +1,4 @@
+import { withGuestContact, withGuestAppointment, GuestContact } from '../common/GuestContact';
 import React, { useState, useEffect } from 'react';
 import { User, Calendar, FilePlus, CheckCircle, Clock, Users, Award, Shield, Activity, Plus } from 'lucide-react';
 import api from '../../services/api';
@@ -42,10 +43,10 @@ export default function DoctorPortal() {
 
         const dId = docRes.data.id;
         const apptRes = await api.get(`/appointments/doctor/${dId}`);
-        setAppointments(apptRes.data);
+        setAppointments(apptRes.data.map(withGuestAppointment));
 
         const ptsRes = await api.get('/patients');
-        setPatients(ptsRes.data);
+        setPatients(ptsRes.data.map(withGuestContact));
       }
     } catch (err) {
       console.error('Error fetching doctor data:', err);
@@ -195,7 +196,7 @@ export default function DoctorPortal() {
               <div key={p.id} className="p-4 rounded-2xl glass-card space-y-2">
                 <p className="font-bold text-white text-sm">{p.user?.firstName} {p.user?.lastName}</p>
                 <p className="text-xs text-slate-400">Mobile: {p.user?.mobileNumber}</p>
-                <p className="text-xs text-brand-300">Blood Group: {p.bloodGroup || 'O+'}</p>
+                <p className="text-xs text-brand-300">Blood Group: {p.bloodGroup || 'Not recorded'}</p>
               </div>
             ))}
           </div>
